@@ -1,0 +1,174 @@
+// L'appli : choix du type de fichier, ouverture (glisser-déposer ou bouton), création, aperçu, vérifications,
+// téléchargement, et brouillon gardé dans le navigateur.
+(function () {
+  const { h } = UI;
+  const App = { model: null, id: '', editor: null };
+  window.App = App;
+  const DRAFT = 'editeur-poketopia-brouillon';
+
+  const $ = s => document.querySelector(s);
+
+  function editorFor(kind) {
+    return window.Editors[kind];
+  }
+
+  // ---------- Rendu ----------
+
+  function render() {
+    const form = $('#form');
+    form.innerHTML = '';
+    if (!App.model) {
+      form.append(h('div', { class: 'empty' },
+        h('h2', {}, 'Glisse un fichier .toml ici'),
+        h('p', {}, 'ou utilise « Ouvrir un fichier », ou crée un nouveau fichier avec « Nouveau ».'),
+        h('p', { class: 'muted' }, 'Rien n\'est envoyé nulle part : tout reste dans ton navigateur.')));
+      refresh();
+      return;
+    }
+    const scrollY = window.scrollY;
+    const openState = [...form.querySelectorAll('details')].map(d => d.open);
+    form.append(...App.editor.render(App.model).flat().filter(Boolean));
+    // garde ouverts les blocs qui l'étaient (le formulaire est redessiné après un ajout ou une suppression)
+    form.querySelectorAll('details').forEach((d, i) => { if (openState[i] !== undefined) d.open = openState[i]; });
+    window.scrollTo(0, scrollY);
+    refresh();
+  }
+  UI.rerender = render;
+
+  function serialized() {
+    if (!App.model) return '';
+    const data = App.editor.beforeWrite ? App.editor.beforeWrite(App.model) : App.model;
+    return TOMLWrite(clean(data), `${App.editor.label} « ${App.id} » (écrit avec l'éditeur POKETOPIA)`);
+  }
+
+  /** Retire ce qui est vide (listes, tables) pour un fichier propre. */
+  function clean(v) {
+    if (Array.isArray(v)) return v.map(clean);
+    if (v && typeof v === 'object') {
+      const out = {};
+      for (const [k, x] of Object.entries(v)) {
+        const c = clean(x);
+        if (c === undefined || c === null) continue;
+        if (Array.isArray(c) && c.length === 0) continue;
+        if (c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).length === 0) continue;
+        out[k] = c;
+      }
+      return out;
+    }
+    return v;
+  }
+
+  let refreshTimer = null;
+  function refresh() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      $('#preview').textContent = serialized();
+      const problems = App.model ? App.editor.check(App.model, App.id) : [];
+      const box = $('#problems');
+      box.innerHTML = '';
+      if (!App.model) return;
+      if (!problems.length) box.append(h('div', { class: 'ok' }, '✔ Aucun problème trouvé.'));
+      for (const p of problems) box.append(h('div', { class: p.level }, (p.level === 'error' ? '✖ ' : '⚠ ') + p.text));
+      $('#download').disabled = problems.some(p => p.level === 'error');
+      saveDraft();
+    }, 120);
+  }
+  UI.changed = refresh;
+
+  // ---------- Fichiers ----------
+
+  function load(kind, model, id) {
+    App.editor = editorFor(kind);
+    App.model = App.editor.afterRead ? App.editor.afterRead(model) : model;
+    App.id = id;
+    $('#kind').value = kind;
+    $('#file-id').value = id;
+    render();
+  }
+
+  /** Devine le type d'un fichier ouvert. */
+  function guessKind(model) {
+    if (Array.isArray(model.quete)) return 'quetes_tirees';
+    if (Array.isArray(model.etape)) return 'aventure';
+    if ('page' in model || 'apparence' in model || 'combat' in model || 'nom' in model) return 'pnj';
+    return $('#kind').value;
+  }
+
+  function open(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      let model;
+      try {
+        model = TOML.parse(String(reader.result));
+      } catch (e) {
+        alert('Ce fichier n\'est pas un TOML valide :\n' + e.message);
+        return;
+      }
+      const id = file.name.replace(/\.toml$/i, '');
+      if (App.model && !confirm('Remplacer le fichier en cours par « ' + file.name + ' » ?')) return;
+      load(guessKind(model), model, id);
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function download() {
+    const blob = new Blob([serialized()], { type: 'application/toml;charset=utf-8' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: (App.id || 'sans_nom') + '.toml' });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function saveDraft() {
+    try {
+      if (App.model) localStorage.setItem(DRAFT, JSON.stringify({ kind: App.editor.kind, id: App.id, model: App.model }));
+    } catch { /* stockage plein ou interdit : tant pis */ }
+  }
+
+  // ---------- Démarrage ----------
+
+  function init() {
+    const kinds = Object.values(window.Editors);
+    $('#kind').append(...kinds.map(e => h('option', { value: e.kind }, e.label)));
+    $('#new').onclick = () => {
+      const editor = editorFor($('#kind').value);
+      if (App.model && !confirm('Commencer un nouveau fichier ? Le fichier en cours sera perdu s\'il n\'a pas été téléchargé.')) return;
+      load(editor.kind, editor.blank(), 'nouveau_' + editor.kind);
+    };
+    $('#open').onclick = () => $('#file-input').click();
+    $('#file-input').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };
+    $('#download').onclick = download;
+    $('#copy').onclick = () => navigator.clipboard.writeText(serialized()).then(() => {
+      $('#copy').textContent = 'Copié !';
+      setTimeout(() => { $('#copy').textContent = 'Copier'; }, 1200);
+    });
+    $('#file-id').oninput = e => { App.id = e.target.value.trim(); refresh(); };
+    $('#kind').onchange = e => { $('#folder').textContent = editorFor(e.target.value).folder; };
+    $('#folder').textContent = kinds[0].folder;
+
+    // Glisser-déposer n'importe où sur la page
+    let depth = 0;
+    window.addEventListener('dragenter', e => { e.preventDefault(); depth++; document.body.classList.add('dragging'); });
+    window.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => {
+      e.preventDefault();
+      depth = 0;
+      document.body.classList.remove('dragging');
+      const file = e.dataTransfer.files[0];
+      if (file) open(file);
+    });
+
+    // Brouillon de la dernière visite
+    try {
+      const draft = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+      if (draft && editorFor(draft.kind) && confirm(`Reprendre le brouillon « ${draft.id} » de ta dernière visite ?`)) {
+        load(draft.kind, draft.model, draft.id);
+        return;
+      }
+    } catch { /* brouillon illisible */ }
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
