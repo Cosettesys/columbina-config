@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,12 +21,13 @@
       </label>
       <button id="new">Nouveau</button>
       <button id="open">Ouvrir un fichier…</button>
-      <input type="file" id="file-input" accept=".toml,text/plain" hidden>
+      <input type="file" id="file-input" accept=".toml,.json,text/plain,application/json" hidden>
       <label class="inline">Nom du fichier
         <input type="text" id="file-id" placeholder="nom_du_fichier" class="file-id">
-        <span class="ext">.toml</span>
+        <span class="ext" id="ext">.toml</span>
       </label>
-      <button id="download" class="primary">Télécharger le .toml</button>
+      <button id="download" class="primary">Télécharger</button>
+      <button id="theme" class="theme-toggle" title="Changer de thème">☀ Clair</button>
     </div>
     <p class="folder">Dossier sur le serveur : <code id="folder"></code></p>
   </header>
@@ -48,7 +49,7 @@
       <details class="panel help-panel">
         <summary>Aide</summary>
         <ul>
-          <li><b>Ouvrir</b> : glisse un fichier <code>.toml</code> sur la page, ou « Ouvrir un fichier… ».</li>
+          <li><b>Ouvrir</b> : glisse un fichier <code>.toml</code> ou <code>.json</code> sur la page, ou « Ouvrir un fichier… ».</li>
           <li><b>Créer</b> : choisis le type, puis « Nouveau ».</li>
           <li><b>Listes</b> : dans les champs Pokémon, objets, capacités, talents et natures, tape le nom français ou l'identifiant, puis choisis dans la liste (flèches et Entrée). Un objet d'un mod absent des listes peut être tapé à la main (<code>mod:objet</code>) : il est signalé par un ⚠ mais reste accepté.</li>
           <li><b>Vide</b> = valeur par défaut du serveur (le champ n'est pas écrit dans le fichier).</li>
@@ -72,6 +73,8 @@
   <script src="js/combat.js"></script>
   <script src="js/pnj.js"></script>
   <script src="js/quetes.js"></script>
+  <script src="js/evenements.js"></script>
+  <script src="js/titres.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -242,6 +242,7 @@
   const Tirees = {
     kind: 'quetes_tirees',
     label: 'Quêtes tirées (quotidiennes, hebdomadaires)',
+    group: 'Quêtes',
     folder: 'config/columbina/quetes/ (quotidiennes.toml ou hebdomadaires.toml)',
     blank() {
       return { quete: [{ id: 'nouvelle_quete', poids: 10, capturer: [4, 8], recompenses: { points: 40 } }] };
@@ -303,6 +304,7 @@
   const Aventure = {
     kind: 'aventure',
     label: 'Aventure',
+    group: 'Quêtes',
     folder: 'config/columbina/quetes/aventures/ (le nom du fichier est l\'identifiant de l\'aventure)',
     blank() {
       return { titre: 'Nouvelle aventure', description: '', etape: [{ id: 'debut', texte: 'Parle à …', parler: '' }] };
@@ -485,7 +487,7 @@
 
   // La sorte d'étape choisie dans le formulaire n'est pas écrite dans le fichier.
   const strip = m => {
-    const out = structuredClone(m);
+    const out = JSON.parse(JSON.stringify(m));
     for (const s of out.etape || []) delete s._sorte;
     return out;
   };

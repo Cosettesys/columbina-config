@@ -19,7 +19,7 @@
     form.innerHTML = '';
     if (!App.model) {
       form.append(h('div', { class: 'empty' },
-        h('h2', {}, 'Glisse un fichier .toml ici'),
+        h('h2', {}, 'Glisse un fichier .toml ou .json ici'),
         h('p', {}, 'ou utilise « Ouvrir un fichier », ou crée un nouveau fichier avec « Nouveau ».'),
         h('p', { class: 'muted' }, 'Rien n\'est envoyé nulle part : tout reste dans ton navigateur.')));
       refresh();
@@ -35,9 +35,15 @@
   }
   UI.rerender = render;
 
+  /** Format du fichier : TOML (par défaut) ou JSON (événements, titres). */
+  function format(editor) {
+    return editor && editor.format === 'json' ? 'json' : 'toml';
+  }
+
   function serialized() {
     if (!App.model) return '';
     const data = App.editor.beforeWrite ? App.editor.beforeWrite(App.model) : App.model;
+    if (format(App.editor) === 'json') return JSON.stringify(clean(data), null, 2) + '\n';
     return TOMLWrite(clean(data), `${App.editor.label} « ${App.id} » (écrit avec l'éditeur POKETOPIA)`);
   }
 
@@ -83,11 +89,17 @@
     App.id = id;
     $('#kind').value = kind;
     $('#file-id').value = id;
+    $('#ext').textContent = '.' + format(App.editor);
+    $('#folder').textContent = App.editor.folder;
     render();
   }
 
   /** Devine le type d'un fichier ouvert. */
-  function guessKind(model) {
+  function guessKind(model, json) {
+    if (json) {
+      for (const e of Object.values(window.Editors)) if (e.format === 'json' && e.recognize && e.recognize(model)) return e.kind;
+      return null;
+    }
     if (Array.isArray(model.quete)) return 'quetes_tirees';
     if (Array.isArray(model.etape)) return 'aventure';
     if ('page' in model || 'apparence' in model || 'combat' in model || 'nom' in model) return 'pnj';
@@ -98,22 +110,28 @@
     const reader = new FileReader();
     reader.onload = () => {
       let model;
+      const json = /\.json$/i.test(file.name);
       try {
-        model = TOML.parse(String(reader.result));
+        model = json ? JSON.parse(String(reader.result)) : TOML.parse(String(reader.result));
       } catch (e) {
-        alert('Ce fichier n\'est pas un TOML valide :\n' + e.message);
+        alert(`Ce fichier n'est pas un ${json ? 'JSON' : 'TOML'} valide :\n` + e.message);
         return;
       }
-      const id = file.name.replace(/\.toml$/i, '');
+      const kind = guessKind(model, json);
+      if (!kind) {
+        alert('Ce fichier JSON n\'est pas reconnu (barèmes, quiz, tournoi, boss rush, raids, donjons ou titres).');
+        return;
+      }
+      const id = file.name.replace(/\.(toml|json)$/i, '');
       if (App.model && !confirm('Remplacer le fichier en cours par « ' + file.name + ' » ?')) return;
-      load(guessKind(model), model, id);
+      load(kind, model, id);
     };
     reader.readAsText(file, 'utf-8');
   }
 
   function download() {
-    const blob = new Blob([serialized()], { type: 'application/toml;charset=utf-8' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: (App.id || 'sans_nom') + '.toml' });
+    const blob = new Blob([serialized()], { type: (format(App.editor) === 'json' ? 'application/json' : 'application/toml') + ';charset=utf-8' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: (App.id || 'sans_nom') + '.' + format(App.editor) });
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -129,11 +147,31 @@
 
   function init() {
     const kinds = Object.values(window.Editors);
-    $('#kind').append(...kinds.map(e => h('option', { value: e.kind }, e.label)));
+    const groups = new Map();
+    for (const e of kinds) {
+      const g = e.group || 'Fichiers';
+      if (!groups.has(g)) groups.set(g, h('optgroup', { label: g }));
+      groups.get(g).append(h('option', { value: e.kind }, e.label));
+    }
+    $('#kind').append(...groups.values());
+
+    // Thème : sombre par défaut, gardé dans le navigateur
+    const THEME = 'editeur-poketopia-theme';
+    const applyTheme = t => {
+      document.documentElement.dataset.theme = t;
+      $('#theme').textContent = t === 'dark' ? '☀ Clair' : '☾ Sombre';
+    };
+    const stored = (() => { try { return localStorage.getItem(THEME); } catch { return null; } })();
+    applyTheme(stored || 'dark');
+    $('#theme').onclick = () => {
+      const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(THEME, t); } catch { /* stockage interdit : le thème ne sera pas gardé */ }
+      applyTheme(t);
+    };
     $('#new').onclick = () => {
       const editor = editorFor($('#kind').value);
       if (App.model && !confirm('Commencer un nouveau fichier ? Le fichier en cours sera perdu s\'il n\'a pas été téléchargé.')) return;
-      load(editor.kind, editor.blank(), 'nouveau_' + editor.kind);
+      load(editor.kind, editor.blank(), editor.defaultId || 'nouveau_' + editor.kind);
     };
     $('#open').onclick = () => $('#file-input').click();
     $('#file-input').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };

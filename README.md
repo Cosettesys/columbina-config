@@ -4,11 +4,11 @@ Un éditeur dans le navigateur pour créer ou modifier les fichiers du serveur P
 
 ## Utilisation
 
-1. Ouvre la page du site (ou `index.html` après avoir téléchargé le dossier).
-2. Pour **modifier** un fichier : glisse-le sur la page, ou clique sur « Ouvrir un fichier… ».
+1. Ouvre la page du site (ou `index.html` après avoir téléchargé le dossier). Le bouton en haut à droite passe du thème sombre au thème clair.
+2. Pour **modifier** un fichier (`.toml` ou `.json`) : glisse-le sur la page, ou clique sur « Ouvrir un fichier… ». Son type est reconnu tout seul.
 3. Pour **créer** un fichier : choisis le type, puis clique sur « Nouveau ».
 4. Remplis le formulaire. Le fichier se construit en direct à droite, avec les vérifications au-dessus.
-5. Clique sur « Télécharger le .toml » et envoie le fichier à un admin du serveur.
+5. Clique sur « Télécharger » et envoie le fichier à un admin du serveur.
 
 Ton travail est gardé dans ton navigateur : si tu fermes la page, il te sera proposé de reprendre ton brouillon.
 Rien n'est envoyé sur internet : tout se passe sur ton ordinateur.
@@ -18,6 +18,10 @@ Rien n'est envoyé sur internet : tout se passe sur ton ordinateur.
 - **PNJ** : nom, présentation et notes du Wiki, apparence (skin ou Pokémon), voix, dialogue (pages, choix, conditions, actions) et, pour un dresseur de ligue, son équipe.
 - **Quêtes tirées** (quotidiennes, hebdomadaires) : poids, titre, objectif, quantité (fixe ou tirée entre deux nombres), filtres, condition, récompenses.
 - **Aventures** : présentation, donneur, catégorie, condition, récompense finale, et les étapes (un objectif, plusieurs objectifs, ou un choix fait dans un dialogue).
+- **Barèmes de récompenses** des événements : par place (« 1 », « 4-8 ») et participation ; récompenses toujours données et tirages au sort (chances affichées) ; points, objets, Pokémon, titres, commandes.
+- **Quiz** : réglages, questions, bonnes réponses à cocher, points doubles ou « pour du beurre », silhouette « Qui est ce Pokémon ? ».
+- **Tournoi** (arènes, règlements), **boss rush**, **raids** et **donjons**.
+- **Titres** : texte, couleurs, effets animés, police, titres de rang, avec un aperçu.
 
 ## Les listes
 

@@ -5,6 +5,7 @@
   const PNJ = {
     kind: 'pnj',
     label: 'PNJ',
+    group: 'Personnages',
     folder: 'config/columbina/pnj/ (ou pnj/ligue/ pour un dresseur de ligue)',
 
     blank() {
@@ -310,7 +311,7 @@
 
   // Les volumes et hauteurs de voix s'écrivent « 0.6, 0.8 » dans le formulaire, en listes dans le fichier.
   PNJ.beforeWrite = function (m) {
-    const out = structuredClone(m);
+    const out = JSON.parse(JSON.stringify(m));
     if (out.cri) {
       for (const k of ['volume', 'hauteur']) {
         const txt = out.cri[k + '_txt'];
