@@ -23,6 +23,7 @@
         identity(m),
         appearance(m),
         dialogue(m),
+        bubbles(m),
         notes(m),
         combat(m),
       ];
@@ -53,9 +54,13 @@
           target(`Page « ${p.id} », choix ${j + 1}`, c.puis);
           if (!c.texte) warn(`Page « ${p.id} », choix ${j + 1} : pas de texte.`);
         });
+        if (p.animation && !/^cobblemon:/.test(m.apparence || '') && !['win', 'lose', 'send_out', 'recall', 'punch_left', 'punch_right'].includes(p.animation)) {
+          warn(`Page « ${p.id} » : animation « ${p.animation} » inconnue des PNJ humains (win, lose, send_out, recall, punch_left, punch_right).`);
+        }
         if (!(p.texte || []).length && !(p.choix || []).length && !p.puis) warn(`Page « ${p.id} » vide (ni texte, ni choix, ni suite).`);
       });
       for (const t of m.tags || []) if (/^pnj_(si|sauf)\.$/.test(t)) err('Qui voit ce PNJ : une règle n\'a pas de tag.');
+      (m.bulle || []).forEach((b, i) => { if (!(b.texte || []).some(t => String(t).trim())) warn(`Bulle ${i + 1} : aucune phrase.`); });
       if (m.combat) Combat.check(m.combat, warn, err);
       return out;
     },
@@ -178,7 +183,10 @@
       const others = m.tags.filter(t => !RULES.some(([p]) => t.startsWith(p)));
       const listId = 'tags-connus';
       box.innerHTML = '';
-      box.append(h('div', { class: 'cond-title' }, 'Qui voit ce PNJ ?', rules.length ? '' : h('span', { class: 'muted' }, ' : tout le monde')),
+      box.append(h('div', { class: 'cond-title' }, 'Qui voit ce PNJ ?', rules.length || m.visible_si ? '' : h('span', { class: 'muted' }, ' : tout le monde')),
+        UI.condition(m, 'visible_si', 'Le plus simple : visible seulement pour les joueurs qui…'),
+        h('p', { class: 'help' }, 'Ex. : « a fini l\x27aventure » legende_flamme, ou « n\x27a jamais reçu l\x27aventure » pour qu\x27il disparaisse ensuite. Les autres joueurs ne le voient pas du tout.'),
+        h('div', { class: 'cond-title' }, 'Ou par tags (ancienne façon, marche toujours)'),
         h('datalist', { id: listId }, knownTags(m).map(t => h('option', { value: t }))));
       if (rules.length > 1) box.append(h('p', { class: 'muted' }, 'Toutes les règles doivent être remplies.'));
       for (const { t, i } of rules) {
@@ -201,6 +209,21 @@
     };
     render();
     return box;
+  }
+
+  /** Bulles : petites phrases au-dessus de la tête quand un joueur passe près du PNJ. */
+  function bubbles(m) {
+    m.bulle = m.bulle || [];
+    return UI.details('Bulles (phrases au-dessus de la tête)', [
+      h('p', { class: 'muted' }, 'Quand un joueur passe près du PNJ, la première bulle dont la condition est remplie gagne, et une de ses phrases est tirée au hasard. Mettre les bulles à condition (état d\x27une quête…) avant celles sans condition. Seul ce joueur la voit ; les « ! » et « ? » restent au-dessus.'),
+      m.bulle.map((b, i) => h('div', { class: 'card' },
+        UI.field(`Bulle ${i + 1} : phrases (une tirée au hasard ; {joueur} = pseudo)`, UI.lines(b, 'texte', { addLabel: 'Ajouter une phrase' })),
+        UI.condition(b, 'si', 'Seulement si le joueur'),
+        h('div', { class: 'row-tools' },
+          h('button', { class: 'icon', disabled: i === 0, onclick: () => UI.move(m.bulle, i, -1) }, '↑'),
+          h('button', { class: 'icon danger', onclick: () => UI.remove(m.bulle, i, 'cette bulle') }, '✕')))),
+      h('button', { class: 'small', onclick: () => { m.bulle.push({ texte: [''] }); UI.rerender(); UI.changed(); } }, '+ Ajouter une bulle'),
+    ]);
   }
 
   function dialogue(m) {
@@ -239,13 +262,13 @@
           },
         }), 'Les renvois vers cette page sont renommés aussi.'),
         UI.field('Qui parle', UI.select(p, 'parle', [['pnj', 'le PNJ'], ['joueur', 'le joueur']], 'pnj'))),
-      UI.field('Texte (une boîte par ligne ; {joueur} = pseudo)', UI.lines(p, 'texte', { multiline: true, addLabel: 'Ajouter une ligne' })),
+      UI.field('Texte (une boîte par ligne ; {joueur} = pseudo, {compteur:nom} = valeur d\x27un compteur)', UI.lines(p, 'texte', { multiline: true, addLabel: 'Ajouter une ligne' })),
       next(p, 'puis', 'Suite (sans choix)', '(fin du dialogue)'),
       h('div', { class: 'choices' },
         h('div', { class: 'cond-title' }, 'Choix du joueur'),
         p.choix.map((c, j) => choice(c, j, p.choix)),
         h('button', { class: 'small', onclick: () => { p.choix.push({ texte: '' }); UI.rerender(); UI.changed(); } }, '+ Ajouter un choix')),
-      UI.details('Actions en quittant la page', UI.actions(p)),
+      UI.details('Actions en quittant la page (l\x27animation, elle, se joue à l\x27affichage)', UI.actions(p)),
       h('div', { class: 'row-tools' },
         h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(pages, i, -1) }, '↑ Monter'),
         h('button', { class: 'small', disabled: i === pages.length - 1, onclick: () => UI.move(pages, i, 1) }, '↓ Descendre'),

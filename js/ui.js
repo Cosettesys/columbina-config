@@ -199,7 +199,50 @@
     ['badges_min', 'a au moins N badges', 'nombre'],
     ['moment', 'moment', 'moment'],
     ['meteo', 'météo', 'meteo'],
+    ['objet', 'a sur lui l\x27objet (id|nombre)', 'liste'],
+    ['compteur_min', 'a un compteur d\x27au moins', 'compteurs'],
+    ['compteur_max', 'a un compteur d\x27au plus', 'compteurs'],
+    ['capsule', 'a la capsule', 'liste'],
+    ['sans_capsule', 'n\x27a pas la capsule', 'liste'],
   ];
+
+  /** Table « nom = nombre » (compteurs) : une ligne par compteur. */
+  UI.counters = function (obj, key, opts = {}) {
+    const box = h('div', { class: 'lines' });
+    const render = () => {
+      const map = obj[key] = (obj[key] && typeof obj[key] === 'object' && !Array.isArray(obj[key])) ? obj[key] : {};
+      box.innerHTML = '';
+      for (const name of Object.keys(map)) {
+        box.append(h('div', { class: 'line' },
+          h('input', {
+            type: 'text', value: name, placeholder: 'nom_du_compteur',
+            onchange: e => {
+              const v = e.target.value.trim();
+              if (!v || v === name || v in map) { e.target.value = name; return; }
+              const entries = Object.entries(map).map(([k, x]) => [k === name ? v : k, x]);
+              for (const k of Object.keys(map)) delete map[k];
+              for (const [k, x] of entries) map[k] = x;
+              render();
+              UI.changed();
+            },
+          }),
+          h('input', { type: 'number', class: 'num', value: map[name], oninput: e => { map[name] = Number(e.target.value || 0); UI.changed(); } }),
+          h('button', { class: 'icon danger', title: 'Retirer', onclick: () => { delete map[name]; if (!Object.keys(map).length) delete obj[key]; render(); UI.changed(); } }, '✕')));
+      }
+      box.append(h('button', {
+        class: 'small', onclick: () => {
+          const name = prompt('Nom du compteur (minuscules et _) :', 'pommes_rapportees');
+          if (!name) return;
+          const m = obj[key] = obj[key] || {};
+          if (!(name in m)) m[name] = opts.def ?? 1;
+          render();
+          UI.changed();
+        },
+      }, '+ ' + (opts.addLabel || 'Ajouter un compteur')));
+    };
+    render();
+    return box;
+  };
   UI.CONDITION_KEYS = CONDITIONS.map(c => c[0]);
 
   /** Éditeur de condition, écrite dans parent[key] (table supprimée si vide). */
@@ -214,6 +257,7 @@
         const def = CONDITIONS.find(c => c[0] === k);
         let input;
         if (!def) input = h('span', { class: 'muted' }, 'clé inconnue, gardée telle quelle : ' + JSON.stringify(cond[k]));
+        else if (def[2] === 'compteurs') input = UI.counters(cond, k, { addLabel: 'Ajouter', def: 1 });
         else if (def[2] === 'nombre') input = h('input', { type: 'number', min: 0, class: 'num', value: cond[k], oninput: e => { cond[k] = Number(e.target.value || 0); UI.changed(); } });
         else if (def[2] === 'moment' || def[2] === 'meteo') {
           const opts = def[2] === 'moment' ? ['jour', 'nuit'] : ['clair', 'pluie', 'orage'];
@@ -239,7 +283,7 @@
             if (!e.target.value) return;
             const c = CONDITIONS.find(x => x[0] === e.target.value);
             parent[key] = parent[key] || {};
-            parent[key][c[0]] = c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
+            parent[key][c[0]] = c[2] === 'compteurs' ? { nom_du_compteur: 1 } : c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
             render();
             UI.changed();
           },
@@ -258,11 +302,24 @@
       ['donner_aventure', 'Donner l\'aventure', 'id de l\'aventure'],
       ['avancer', 'Faire avancer', 'aventure.etape'],
       ['choisir', 'Choix d\'aventure', 'aventure.choix'],
-      ['animation', 'Animation du PNJ', 'wave…'],
+      ['animation', 'Animation du PNJ (jouée à l\x27affichage de la page, ou au choix)', 'win, lose, send_out… (Pokémon : cry, physical…)'],
       ['guide', 'Débloquer la page du Guide', 'id de la page'],
     ];
     return h('div', { class: 'actions' },
-      texts.map(([k, l, p]) => UI.field(l, UI.text(obj, k, { placeholder: p }))),
+      texts.map(([k, l, p]) => UI.field(l, k === 'animation'
+        ? h('span', {}, h('input', { type: 'text', list: 'animations-connues', value: obj[k] ?? '', placeholder: p,
+            oninput: e => { UI.set(obj, k, e.target.value.trim()); } }),
+          h('datalist', { id: 'animations-connues' }, ['win', 'lose', 'send_out', 'recall', 'punch_left', 'punch_right', 'cry', 'physical', 'special', 'status']
+            .map(a => h('option', { value: a }))))
+        : UI.text(obj, k, { placeholder: p }))),
+      h('div', { class: 'grid2' },
+        UI.field('Donner des objets', UI.lines(obj, 'donner', { addLabel: 'Ajouter', placeholder: 'cobblemon:rare_candy|3' })),
+        UI.field('Reprendre des objets (tout ou rien)', UI.lines(obj, 'prendre', { addLabel: 'Ajouter', placeholder: 'minecraft:apple|3 ou #minecraft:logs|10' }),
+          'S\x27il en manque, rien n\x27est repris et les autres actions ne sont pas faites. Mettre la même condition « a sur lui l\x27objet » sur le choix.')),
+      UI.field('Points pour l\x27équipe du joueur', UI.number(obj, 'points', { placeholder: '0' })),
+      h('div', { class: 'grid2' },
+        UI.field('Ajouter aux compteurs du joueur', UI.counters(obj, 'compteur', { def: 1 }), 'Nombre négatif pour retirer. {compteur:nom} affiche sa valeur dans un texte.'),
+        UI.field('Mettre les compteurs à', UI.counters(obj, 'compteur_fixer', { def: 0 }))),
       lists.map(([k, l]) => UI.field(l, UI.lines(obj, k, { addLabel: 'Ajouter', placeholder: k === 'commandes' ? 'columbina … {joueur}' : 'nom_du_tag' }))));
   };
 

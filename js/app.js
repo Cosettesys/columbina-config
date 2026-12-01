@@ -122,6 +122,8 @@
       for (const e of Object.values(window.Editors)) if (e.format === 'json' && e.recognize && e.recognize(model)) return e.kind;
       return null;
     }
+    if (Array.isArray(model.capsule)) return 'capsules';
+    if (Array.isArray(model.lot) || Array.isArray(model.rarete)) return 'gacha';
     if (Array.isArray(model.quete)) return 'quetes_tirees';
     if (Array.isArray(model.etape)) return 'aventure';
     if (Array.isArray(model.defi)) return 'defis';

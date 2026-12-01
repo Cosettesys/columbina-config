@@ -271,3 +271,12 @@ body.dragging .drop-hint { display: flex; }
   align-items: center; justify-content: center; color: #8fa6d6; font-size: .78rem; overflow: hidden;
 }
 .wiki-image small { font-size: .68rem; opacity: .8; word-break: break-all; padding: 0 4px; text-align: center; }
+
+/* Gacha : aperçu de la roue */
+.wheel-wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.wheel-svg { width: 240px; height: 250px; flex: none; }
+.wheel-num { font: 700 9px sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 2px; }
+.wheel-legend { border-collapse: collapse; font-size: 13px; }
+.wheel-legend td { padding: 2px 6px; }
+.wheel-legend .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.wheel-legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; }
