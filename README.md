@@ -16,6 +16,9 @@ Rien n'est envoyé sur internet : tout se passe sur ton ordinateur.
 ## Ce qu'on peut éditer
 
 - **PNJ** : nom, présentation et notes du Wiki, apparence (skin ou Pokémon), voix, dialogue (pages, choix, conditions, actions) et, pour un dresseur de ligue, son équipe.
+- **Boutiques** : pages d'achat et de vente (27 articles par page), prix en points, stock par jour, cases vides, aperçu de la grille.
+- **Défis à paliers** : objectif, filtres, et paliers de quantités croissantes avec leurs récompenses.
+- **Pages du Wiki** (Guide du dresseur) : titre, catégorie, icône, ordre, condition, et le texte avec boutons de mise en forme et aperçu du rendu.
 - **Quêtes tirées** (quotidiennes, hebdomadaires) : poids, titre, objectif, quantité (fixe ou tirée entre deux nombres), filtres, condition, récompenses.
 - **Aventures** : présentation, donneur, catégorie, condition, récompense finale, et les étapes (un objectif, plusieurs objectifs, ou un choix fait dans un dialogue).
 - **Barèmes de récompenses** des événements : par place (« 1 », « 4-8 ») et participation ; récompenses toujours données et tirages au sort (chances affichées) ; points, objets, Pokémon, titres, commandes.

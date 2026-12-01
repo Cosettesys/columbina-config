@@ -4,7 +4,7 @@
 // - listes de textes longues : un élément par ligne ;
 // - « debut » et « puis » (listes de branches) : tableau de tables en ligne.
 (function () {
-  const INLINE_ARRAY_KEYS = new Set(['debut', 'puis']);
+  const INLINE_ARRAY_KEYS = new Set(['debut', 'puis', 'paliers']);
 
   function key(k) {
     return /^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k);
@@ -60,7 +60,15 @@
     return false;
   }
 
+  /** Texte sur plusieurs lignes : entre triples guillemets, comme les pages du Wiki. */
+  function multiline(s) {
+    const text = String(s).replace(/\r/g, '');
+    const body = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return '"""\n' + body + (text.endsWith('\n') ? '' : '\n') + '"""';
+  }
+
   function simpleLine(k, v, indent) {
+    if (typeof v === 'string' && v.includes('\n')) return indent + key(k) + ' = ' + multiline(v);
     if (Array.isArray(v) && v.length && v.every(isPrim)) {
       const one = `${key(k)} = [${v.map(prim).join(', ')}]`;
       const long = one.length > 90 || (k === 'texte' && v.length > 1);

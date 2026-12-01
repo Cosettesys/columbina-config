@@ -188,6 +188,11 @@
   /** Récompenses (recompenses = { points, points_par_unite, objets, commandes, tags, titre }). */
   function rewards(parent, random, label = 'Récompenses') {
     const r = parent.recompenses = parent.recompenses || {};
+    return UI.details(label, rewardFields(r, random), Object.keys(r).some(k => !(Array.isArray(r[k]) && !r[k].length)));
+  }
+
+  /** Points, objets (« id xN »), titre, tags, commandes, écrits dans r. */
+  function rewardFields(r, random) {
     r.objets = r.objets || [];
     const items = h('div', { class: 'lines' });
     const renderItems = () => {
@@ -204,7 +209,7 @@
       items.append(h('button', { class: 'small', onclick: () => { r.objets.push(''); renderItems(); UI.changed(); } }, '+ Ajouter un objet'));
     };
     renderItems();
-    return UI.details(label, [
+    return [
       h('div', { class: 'grid3' },
         UI.field('Points d\'équipe', amount(r, 'points', random)),
         random ? UI.field('Points par unité', UI.number(r, 'points_par_unite', { min: 0 })) : null,
@@ -213,7 +218,7 @@
       h('div', { class: 'grid2' },
         UI.field('Tags donnés', UI.lines(r, 'tags')),
         UI.field('Commandes (serveur ; {joueur} = pseudo)', UI.lines(r, 'commandes', { placeholder: 'give {joueur} minecraft:cake' }))),
-    ], Object.keys(r).some(k => !(Array.isArray(r[k]) && !r[k].length)));
+    ];
   }
 
   function checkObjective(o, where, warn, err) {
@@ -493,7 +498,100 @@
   };
   Aventure.beforeWrite = strip;
 
+  // ---------- Défis à paliers ----------
+
+  /** Objectif d'un défi : « <action> = true » (la quantité est dans chaque palier). */
+  function challengeAction(d) {
+    const action = actionOf(d);
+    return UI.field('Objectif', h('select', {
+      onchange: e => {
+        if (action) delete d[action];
+        if (e.target.value) d[e.target.value] = true;
+        UI.rerender();
+        UI.changed();
+      },
+    }, h('option', { value: '' }, '(aucun)'),
+    ACTIONS.filter(a => a[2] === 'n').map(([k, l]) => h('option', { value: k, selected: k === action }, l))));
+  }
+
+  const Defis = {
+    kind: 'defis', label: 'Défis à paliers', group: 'Quêtes', defaultId: 'defis',
+    folder: 'config/columbina/quetes/defis.toml',
+    blank() {
+      return { defi: [{ id: 'captures', capturer: true, paliers: [{ quantite: 10, points: 10 }, { quantite: 25, points: 20 }] }] };
+    },
+    render(m) {
+      m.defi = m.defi || [];
+      return [
+        h('p', { class: 'muted' }, 'Tous les joueurs les ont d\'office. Le compteur avance tout le temps ; le joueur réclame chaque palier l\'un après l\'autre. Ajouter un palier à la fin d\'un défi déjà commencé ne pose pas de problème ; changer l\'ordre ou retirer des paliers décale ceux déjà réclamés.'),
+        m.defi.map((d, i) => challenge(d, i, m.defi)),
+        h('button', {
+          onclick: () => {
+            let n = m.defi.length + 1;
+            while (m.defi.some(d => d.id === 'defi' + n)) n++;
+            m.defi.push({ id: 'defi' + n, capturer: true, paliers: [{ quantite: 10, points: 10 }] });
+            UI.rerender();
+            UI.changed();
+          },
+        }, '+ Ajouter un défi'),
+      ];
+    },
+    check(m) {
+      const out = [], warn = t => out.push({ level: 'warn', text: t }), err = t => out.push({ level: 'error', text: t });
+      const ids = new Set();
+      (m.defi || []).forEach((d, i) => {
+        const w = `Défi « ${d.id || i + 1} »`;
+        if (!d.id) err(`Défi ${i + 1} : pas d'identifiant.`);
+        else if (ids.has(d.id)) err(`${w} en double.`);
+        ids.add(d.id);
+        const action = actionOf(d);
+        if (!action) err(`${w} : pas d'objectif.`);
+        else if (d[action] !== true) warn(`${w} : l'objectif s'écrit « ${action} = true » (la quantité va dans les paliers).`);
+        for (const [k, v] of Object.entries(d)) if (FILTER_KEYS.has(k) && (Array.isArray(v) || v === '@hasard')) err(`${w} : filtre « ${k} » : pas de liste ni de hasard dans un défi.`);
+        const paliers = d.paliers || [];
+        if (!paliers.length) err(`${w} : aucun palier.`);
+        paliers.forEach((p, j) => {
+          if (!(p.quantite >= 1)) err(`${w}, palier ${j + 1} : quantité d'au moins 1.`);
+          if (j > 0 && p.quantite <= paliers[j - 1].quantite) err(`${w}, palier ${j + 1} : les quantités doivent augmenter.`);
+          checkRewards(p, `${w}, palier ${j + 1}`, warn);
+        });
+      });
+      if (!(m.defi || []).length) err('Aucun défi.');
+      return out;
+    },
+  };
+
+  function challenge(d, i, list) {
+    d.paliers = d.paliers || [];
+    return UI.details(d.titre || d.id || `Défi ${i + 1}`, [
+      h('div', { class: 'grid2' },
+        UI.field('Identifiant', UI.text(d, 'id')),
+        UI.field('Titre (facultatif ; {quantite} = palier en cours)', UI.text(d, 'titre', { placeholder: 'Capturer {quantite} Pokémon chromatiques' }))),
+      h('div', { class: 'card' }, challengeAction(d), filters(d, false)),
+      h('h4', {}, `Paliers (${d.paliers.length})`),
+      d.paliers.map((p, j) => UI.details(`Palier ${j + 1} : ${p.quantite ?? '?'}`, [
+        UI.field('Quantité à atteindre', UI.number(p, 'quantite', { min: 1, step: 1 })),
+        rewardFields(p, false),
+        h('div', { class: 'row-tools' },
+          h('button', { class: 'small', disabled: j === 0, onclick: () => UI.move(d.paliers, j, -1) }, '↑ Monter'),
+          h('button', { class: 'small danger', onclick: () => UI.remove(d.paliers, j, 'ce palier') }, 'Supprimer')),
+      ], false, 'mon')),
+      h('button', {
+        class: 'small', onclick: () => {
+          const last = d.paliers[d.paliers.length - 1];
+          d.paliers.push({ quantite: last ? last.quantite * 2 : 10, points: last?.points ? last.points * 2 : 10 });
+          UI.rerender();
+          UI.changed();
+        },
+      }, '+ Ajouter un palier'),
+      h('div', { class: 'row-tools' },
+        h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑ Monter'),
+        h('button', { class: 'small danger', onclick: () => UI.remove(list, i, `le défi « ${d.id} »`) }, 'Supprimer le défi')),
+    ], false, 'page');
+  }
+
   window.Editors = window.Editors || {};
   window.Editors.quetes_tirees = Tirees;
   window.Editors.aventure = Aventure;
+  window.Editors.defis = Defis;
 })();

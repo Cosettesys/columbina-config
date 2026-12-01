@@ -14,8 +14,27 @@
 
   // ---------- Rendu ----------
 
+  /**
+   * Clé stable d'un bloc repliable : les titres de ses blocs parents et le sien, sans les numéros ni les compteurs
+   * entre parenthèses (« Achat, page 1 (3 / 27) » → « Achat, page # »), plus sa place parmi ses voisins de même titre.
+   */
+  function blockKey(d, form) {
+    const parts = [];
+    for (let e = d; e && e !== form; e = e.parentElement) {
+      if (e.tagName !== 'DETAILS') continue;
+      const title = el => (el.querySelector(':scope > summary')?.textContent || '').replace(/\(.*?\)/g, '').replace(/\d+/g, '#').trim();
+      const own = title(e);
+      const twins = [...e.parentElement.children].filter(c => c.tagName === 'DETAILS' && title(c) === own);
+      parts.unshift(own + '@' + twins.indexOf(e));
+    }
+    return parts.join(' > ');
+  }
+
   function render() {
     const form = $('#form');
+    // État ouvert / fermé des blocs, relevé AVANT de vider le formulaire, pour le remettre après le redessin
+    const openState = new Map();
+    form.querySelectorAll('details').forEach(d => openState.set(blockKey(d, form), d.open));
     form.innerHTML = '';
     if (!App.model) {
       form.append(h('div', { class: 'empty' },
@@ -26,10 +45,12 @@
       return;
     }
     const scrollY = window.scrollY;
-    const openState = [...form.querySelectorAll('details')].map(d => d.open);
     form.append(...App.editor.render(App.model).flat().filter(Boolean));
-    // garde ouverts les blocs qui l'étaient (le formulaire est redessiné après un ajout ou une suppression)
-    form.querySelectorAll('details').forEach((d, i) => { if (openState[i] !== undefined) d.open = openState[i]; });
+    // Chaque bloc reprend son état d'avant ; un bloc nouveau garde son état par défaut
+    form.querySelectorAll('details').forEach(d => {
+      const key = blockKey(d, form);
+      if (openState.has(key)) d.open = openState.get(key);
+    });
     window.scrollTo(0, scrollY);
     refresh();
   }
@@ -91,6 +112,7 @@
     $('#file-id').value = id;
     $('#ext').textContent = '.' + format(App.editor);
     $('#folder').textContent = App.editor.folder;
+    $('#form').innerHTML = ''; // nouveau fichier : les blocs repartent de leur état par défaut
     render();
   }
 
@@ -102,6 +124,8 @@
     }
     if (Array.isArray(model.quete)) return 'quetes_tirees';
     if (Array.isArray(model.etape)) return 'aventure';
+    if (Array.isArray(model.defi)) return 'defis';
+    if (typeof model.texte === 'string' && 'titre' in model && !('nom' in model)) return 'wiki';
     if ('page' in model || 'apparence' in model || 'combat' in model || 'nom' in model) return 'pnj';
     return $('#kind').value;
   }
@@ -119,7 +143,7 @@
       }
       const kind = guessKind(model, json);
       if (!kind) {
-        alert('Ce fichier JSON n\'est pas reconnu (barèmes, quiz, tournoi, boss rush, raids, donjons ou titres).');
+        alert('Ce fichier JSON n\'est pas reconnu (boutique, barèmes, quiz, tournoi, boss rush, raids, donjons ou titres).');
         return;
       }
       const id = file.name.replace(/\.(toml|json)$/i, '');
