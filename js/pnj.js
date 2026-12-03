@@ -61,6 +61,9 @@
       });
       for (const t of m.tags || []) if (/^pnj_(si|sauf)\.$/.test(t)) err('Qui voit ce PNJ : une règle n\'a pas de tag.');
       (m.bulle || []).forEach((b, i) => { if (!(b.texte || []).some(t => String(t).trim())) warn(`Bulle ${i + 1} : aucune phrase.`); });
+      for (const hr of m.horaires || []) {
+        if (String(hr).trim() && !/^\s*\d{1,2}\s*-\s*\d{1,2}\s*$/.test(hr)) err(`Horaires : « ${hr} » doit s'écrire début-fin (ex. 8-18).`);
+      }
       if (m.combat) Combat.check(m.combat, warn, err);
       return out;
     },
@@ -142,6 +145,10 @@
         UI.field('Hitbox : largeur', UI.number(m.hitbox = m.hitbox || {}, 'largeur', { placeholder: '0.6', step: 0.1 })),
         UI.field('Hitbox : hauteur', UI.number(m.hitbox, 'hauteur', { placeholder: '1.8', step: 0.1 }))),
       visibility(m),
+      UI.field('Horaires de présence (heure du jeu)', UI.lines(m, 'horaires', { placeholder: '8-18', addLabel: 'Ajouter une plage' }),
+        'Vide = toujours là. « 8-18 » : de 8 h à 18 h ; « 20-6 » passe minuit. Hors de ces heures, personne ne le voit.'),
+      UI.field('Musique pendant tout le dialogue', UI.auto('musiques', m.musique, v => UI.set(m, 'musique', v), { placeholder: 'vide = aucune' }),
+        'Coupée à la fermeture. Une page peut en changer (« Musique à partir de cette page »).'),
       UI.details('Voix (cri pendant que le texte s\'écrit)', (() => {
         const cri = m.cri = m.cri || {};
         return [
@@ -262,6 +269,8 @@
           },
         }), 'Les renvois vers cette page sont renommés aussi.'),
         UI.field('Qui parle', UI.select(p, 'parle', [['pnj', 'le PNJ'], ['joueur', 'le joueur']], 'pnj'))),
+      UI.field('Musique à partir de cette page', UI.auto([{ id: 'aucune', nom: 'Arrêter la musique' }, ...((window.LISTES && window.LISTES.musiques) || [])],
+        p.musique, v => UI.set(p, 'musique', v), { placeholder: 'vide = on garde celle qui joue' })),
       UI.field('Texte (une boîte par ligne ; {joueur} = pseudo, {compteur:nom} = valeur d\x27un compteur)', UI.lines(p, 'texte', { multiline: true, addLabel: 'Ajouter une ligne' })),
       next(p, 'puis', 'Suite (sans choix)', '(fin du dialogue)'),
       h('div', { class: 'choices' },
@@ -335,6 +344,10 @@
   // Les volumes et hauteurs de voix s'écrivent « 0.6, 0.8 » dans le formulaire, en listes dans le fichier.
   PNJ.beforeWrite = function (m) {
     const out = JSON.parse(JSON.stringify(m));
+    if (Array.isArray(out.horaires)) {
+      const hours = out.horaires.map(s => String(s).trim()).filter(Boolean);
+      if (hours.length === 1) out.horaires = hours[0]; else if (!hours.length) delete out.horaires; else out.horaires = hours;
+    }
     if (out.cri) {
       for (const k of ['volume', 'hauteur']) {
         const txt = out.cri[k + '_txt'];
@@ -348,6 +361,7 @@
     return out;
   };
   PNJ.afterRead = function (m) {
+    if (typeof m.horaires === 'string') m.horaires = [m.horaires];
     if (m.cri) {
       if (Array.isArray(m.cri.volume)) { m.cri.volume_txt = m.cri.volume.join(', '); delete m.cri.volume; }
       if (Array.isArray(m.cri.hauteur)) { m.cri.hauteur_txt = m.cri.hauteur.join(', '); delete m.cri.hauteur; }

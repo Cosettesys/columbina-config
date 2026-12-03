@@ -204,6 +204,9 @@
     ['compteur_max', 'a un compteur d\x27au plus', 'compteurs'],
     ['capsule', 'a la capsule', 'liste'],
     ['sans_capsule', 'n\x27a pas la capsule', 'liste'],
+    ['cosmetique', 'a le cosmétique (type:id, ex. trainee:petales)', 'liste'],
+    ['sans_cosmetique', 'n\x27a pas le cosmétique (type:id)', 'liste'],
+    ['heure', 'à l\x27heure du jeu (8-18, 20-6…)', 'liste'],
   ];
 
   /** Table « nom = nombre » (compteurs) : une ligne par compteur. */
@@ -283,7 +286,7 @@
             if (!e.target.value) return;
             const c = CONDITIONS.find(x => x[0] === e.target.value);
             parent[key] = parent[key] || {};
-            parent[key][c[0]] = c[2] === 'compteurs' ? { nom_du_compteur: 1 } : c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
+            parent[key][c[0]] = c[0] === 'heure' ? '8-18' : c[2] === 'compteurs' ? { nom_du_compteur: 1 } : c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
             render();
             UI.changed();
           },
@@ -317,6 +320,15 @@
         UI.field('Reprendre des objets (tout ou rien)', UI.lines(obj, 'prendre', { addLabel: 'Ajouter', placeholder: 'minecraft:apple|3 ou #minecraft:logs|10' }),
           'S\x27il en manque, rien n\x27est repris et les autres actions ne sont pas faites. Mettre la même condition « a sur lui l\x27objet » sur le choix.')),
       UI.field('Points pour l\x27équipe du joueur', UI.number(obj, 'points', { placeholder: '0' })),
+      h('div', { class: 'grid3' },
+        UI.field('Son (pour le joueur, depuis le PNJ)', UI.text(obj, 'son', { placeholder: 'minecraft:entity.villager.yes' }),
+          'Joué avec l\x27animation : à l\x27affichage de la page, ou au choix.'),
+        UI.field('Effet d\x27écran', UI.select(obj, 'effet', [['', 'aucun'], ['fondu', 'fondu au noir'], ['flash', 'flash blanc'], ['tremblement', 'tremblement']], '')),
+        UI.field('Escorte', h('select', {
+          onchange: e => { const v = e.target.value; if (v === '') delete obj.suivre; else obj.suivre = v === 'oui'; UI.changed(); },
+        }, [['', '(rien)'], ['oui', 'le PNJ suit le joueur'], ['non', 'il arrête et rentre']]
+          .map(([v, l]) => h('option', { value: v, selected: v === (obj.suivre === true ? 'oui' : obj.suivre === false ? 'non' : '') }, l))),
+          'Escorte personnelle : une copie du PNJ, que seul ce joueur voit, le suit ; le vrai PNJ reste à sa place.')),
       h('div', { class: 'grid2' },
         UI.field('Ajouter aux compteurs du joueur', UI.counters(obj, 'compteur', { def: 1 }), 'Nombre négatif pour retirer. {compteur:nom} affiche sa valeur dans un texte.'),
         UI.field('Mettre les compteurs à', UI.counters(obj, 'compteur_fixer', { def: 0 }))),

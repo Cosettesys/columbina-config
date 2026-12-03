@@ -1,6 +1,9 @@
 // Section [combat] d'un PNJ dresseur de ligue : réglages et équipe ([[combat.pokemon]]).
 (function () {
   const { h } = UI;
+  const TERA = [['', 'non'], ['normal', 'Normal'], ['fire', 'Feu'], ['water', 'Eau'], ['grass', 'Plante'], ['electric', 'Électrik'], ['ice', 'Glace'],
+    ['fighting', 'Combat'], ['poison', 'Poison'], ['ground', 'Sol'], ['flying', 'Vol'], ['psychic', 'Psy'], ['bug', 'Insecte'], ['rock', 'Roche'],
+    ['ghost', 'Spectre'], ['dragon', 'Dragon'], ['dark', 'Ténèbres'], ['steel', 'Acier'], ['fairy', 'Fée'], ['stellar', 'Stellaire']];
   const STATS = [['pv', 'PV'], ['attaque', 'Att.'], ['defense', 'Déf.'], ['attaque_spe', 'Att. Spé.'], ['defense_spe', 'Déf. Spé.'], ['vitesse', 'Vit.']];
 
   const Combat = {};
@@ -16,7 +19,8 @@
       UI.field('Message de défaite', UI.text(c, 'message', { placeholder: '{replique:defaite} = réplique selon le type de l\'arène' })),
       h('div', { class: 'grid2' },
         UI.field('Objets utilisables par l\'IA', UI.number(c, 'objets_utilisables', { min: 0, step: 1, placeholder: '2' })),
-        UI.field('Musique (son)', UI.text(c, 'musique', { placeholder: 'vide = celle de son rôle' }))),
+        UI.field('Musique du combat', UI.auto('musiques', c.musique, v => UI.set(c, 'musique', v), { placeholder: 'vide = celle de son rôle' }))),
+      UI.field('Musique de victoire (dialogue d\'après-combat)', UI.auto('musiques', c.musique_victoire, v => UI.set(c, 'musique_victoire', v), { placeholder: 'vide = celle de son rôle' })),
       UI.details('Sac du dresseur', bag(c)),
       UI.details('Affichage et récompenses en plus', [
         h('div', { class: 'grid2' },
@@ -89,6 +93,9 @@
       UI.field('Capacités (vide = celles de son niveau)', moves),
       stats(p, 'iv', 31, 'IV (vide = au hasard)'),
       stats(p, 'ev', 252, 'EV'),
+      h('div', { class: 'grid2' },
+        UI.field('Téracristallisation (type Téra)', UI.select(p, 'tera', TERA, '')),
+        UI.field('Peut se Dynamaxer (Gigamax si son espèce en a un)', UI.check(p, 'gigamax', false))),
       UI.field('Propriétés Cobblemon en plus', UI.text(p, 'proprietes', { placeholder: 'shiny=yes, formes…' })),
       h('div', { class: 'row-tools' },
         h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑ Monter'),
@@ -111,6 +118,7 @@
       if (!has('talents', p.talent)) warn(`${w} : talent « ${p.talent} » absent des listes.`);
       if (!has('natures', p.nature)) warn(`${w} : nature « ${p.nature} » absente des listes.`);
       (p.capacites || []).forEach(m => { if (m && !has('capacites', m)) warn(`${w} : capacité « ${m} » absente des listes.`); });
+      if (p.tera && !TERA.some(([k]) => k === p.tera) && !/^[a-zà-ÿ]+$/i.test(p.tera)) warn(`${w} : type Téra « ${p.tera} » inconnu.`);
       const evs = Object.values(p.ev || {}).reduce((a, b) => a + b, 0);
       if (evs > 510) warn(`${w} : ${evs} EV au total (510 au plus dans les jeux).`);
     });

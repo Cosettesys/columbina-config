@@ -167,7 +167,7 @@
         UI.field('Icône (lot à commandes)', UI.autoField('objets', l, 'icone', { placeholder: 'minecraft:clock' }))),
       UI.field('Commandes (en plus ; {joueur} = pseudo)', UI.lines(l, 'commandes', { placeholder: 'columbina capsule donner {joueur} monde_fige' })),
       UI.condition(l, 'si', 'Dans la machine seulement si le joueur'),
-      h('p', { class: 'help' }, 'Capsule : condition « n\'a pas la capsule » pour qu\'elle ne ressorte jamais une fois obtenue.'),
+      h('p', { class: 'help' }, 'Capsule : condition « n\'a pas la capsule » pour qu\'elle ne ressorte jamais une fois obtenue. Cosmétique de la Garde-robe : commande « columbina garde_robe donner {joueur} trainee petales » et condition « n\'a pas le cosmétique » trainee:petales.'),
       h('div', { class: 'row-tools' },
         h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑ Monter'),
         h('button', { class: 'small danger', onclick: () => UI.remove(list, i, `le lot « ${l.id} »`) }, 'Supprimer le lot')),

@@ -18,12 +18,13 @@ Rien n'est envoyé sur internet : tout se passe sur ton ordinateur.
 - **PNJ** : nom, présentation et notes du Wiki, apparence (skin ou Pokémon), voix, qui le voit (conditions), bulles au-dessus de la tête, dialogue (pages, choix, conditions, actions : objets donnés ou repris, points, compteurs, animations) et, pour un dresseur de ligue, son équipe.
 - **Boutiques** : pages d'achat et de vente (27 articles par page), prix en points, stock par jour, cases vides, aperçu de la grille.
 - **Défis à paliers** : objectif, filtres, et paliers de quantités croissantes avec leurs récompenses.
-- **Pages du Wiki** (Guide du dresseur) : titre, catégorie, icône, ordre, condition, et le texte avec boutons de mise en forme et aperçu du rendu.
+- **Pages du Wiki** (onglet Guide ou Pokémon) : titre, catégorie, onglet, icône, ordre, condition, et le texte avec boutons de mise en forme (dont la table des types) et aperçu du rendu.
 - **Quêtes tirées** (quotidiennes, hebdomadaires) : poids, titre, objectif, quantité (fixe ou tirée entre deux nombres), filtres, condition, récompenses.
 - **Aventures** : présentation, donneur, catégorie, condition, récompense finale, et les étapes (un objectif, plusieurs objectifs, ou un choix fait dans un dialogue).
 - **Barèmes de récompenses** des événements : par place (« 1 », « 4-8 ») et participation ; récompenses toujours données et tirages au sort (chances affichées) ; points, objets, Pokémon, titres, commandes.
 - **Quiz** : réglages, questions, bonnes réponses à cocher, points doubles ou « pour du beurre », silhouette « Qui est ce Pokémon ? ».
 - **Tournoi** (arènes, règlements), **boss rush**, **raids** et **donjons**.
+- **Chemins des ligues** (Team Rocket, Team Plasma…) : région, titre, couleur, et les cases (nom, type, image, sous-titre, ce qui les marque comme vaincues, quand elles se révèlent), avec un aperçu du chemin.
 - **Titres** : texte, couleurs, effets animés, police, titres de rang, avec un aperçu.
 - **Machines de tirage** (roue) : prix, limite, garantie, raretés et lots (objet, Pokémon ou commandes), avec l'aperçu de la roue et les chances de chaque lot.
 - **Capsules** : effet, couleur, icône et description.

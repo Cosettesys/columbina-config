@@ -123,6 +123,7 @@
       return null;
     }
     if (Array.isArray(model.capsule)) return 'capsules';
+    if (['trainee', 'aura', 'capture', 'teleport'].some(k => Array.isArray(model[k]))) return 'garde_robe';
     if (Array.isArray(model.lot) || Array.isArray(model.rarete)) return 'gacha';
     if (Array.isArray(model.quete)) return 'quetes_tirees';
     if (Array.isArray(model.etape)) return 'aventure';
