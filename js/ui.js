@@ -2,6 +2,9 @@
 (function () {
   const UI = {};
   window.UI = UI;
+  // Icônes au-dessus d'une tête (dialogues de PNJ et scènes)
+  UI.EMOTES = [['', 'aucune'], ['surprise', '! surprise'], ['question', '? question'], ['points', '… réflexion'], ['coeur', 'cœur'], ['colere', 'colère'],
+    ['goutte', 'goutte (gêne)'], ['musique', 'note de musique'], ['idee', 'ampoule (idée)'], ['sommeil', 'Zzz'], ['triste', 'triste'], ['joie', 'joie'], ['etoile', 'étoile']];
 
   /** h('div', { class: 'x', onclick: f }, enfant, 'texte', [enfants]) */
   UI.h = function (tag, props, ...children) {
@@ -498,6 +501,7 @@
       h('div', { class: 'grid3' },
         UI.field('Son (pour le joueur, depuis le PNJ)', UI.text(obj, 'son', { placeholder: 'minecraft:entity.villager.yes' }),
           'Joué avec l\x27animation : à l\x27affichage de la page, ou au choix.'),
+        npc ? UI.field('Icône au-dessus de sa tête', UI.select(obj, 'emote', UI.EMOTES, '')) : null,
         UI.field('Effet d\x27écran', UI.select(obj, 'effet', [['', 'aucun'], ['fondu', 'fondu au noir'], ['flash', 'flash blanc'], ['tremblement', 'tremblement']], '')),
         !npc && obj.suivre === undefined ? null : UI.field('Escorte', h('select', {
           onchange: e => { const v = e.target.value; if (v === '') delete obj.suivre; else obj.suivre = v === 'oui'; UI.changed(); },

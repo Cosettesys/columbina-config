@@ -5,15 +5,66 @@
   const ID = /^[a-z0-9_]+$/;
   const XYZ = /^-?[\d.]+\s+-?[\d.]+\s+-?[\d.]+$/;
   const EFFETS = [['', 'aucun'], ['tremblement', 'tremblement'], ['flash', 'flash blanc'], ['fondu', 'fondu au noir']];
+  const FILTRES = [['', '(on garde)'], ['noir_et_blanc', 'noir et blanc'], ['sepia', 'sépia'], ['reve', 'rêve'], ['flou', 'flou'], ['nuit', 'nuit'],
+    ['rouge', 'rouge (danger)'], ['vieux_film', 'vieux film'], ['aucun', 'enlever le filtre']];
   const POSES = ['debout', 'marche', 'dort', 'plane', 'vole', 'flotte', 'nage'];
   const XYZ_HELP = 'Trois nombres. On peut coller des coordonnées copiées dans le jeu.';
 
   const actorIds = () => (App.model.acteur || []).map(a => a.id || a.pnj).filter(Boolean);
   const targets = () => ['joueur', ...actorIds()];
+  const shotIds = () => [...(App.model.plan || []).map(s => s.id).filter(Boolean), 'fin'];
 
-  function actorSelect(o, key, empty) {
-    const ids = actorIds();
-    const list = [['', empty], ...ids.map(id => [id, id])];
+  /** Vers quel plan on va : un nom de plan, ou « fin ». */
+  function destination(o, key, empty) {
+    const ids = shotIds();
+    const list = [['', empty], ...ids.map(id => [id, id === 'fin' ? 'la fin de la scène' : 'plan « ' + id + ' »'])];
+    if (o[key] && !ids.includes(o[key])) list.push([o[key], o[key] + ' (inconnu)']);
+    return UI.select(o, key, list, '');
+  }
+
+  function renameShot(old, now) {
+    if (!old || !now) return;
+    for (const s of App.model.plan || []) {
+      if (s.aller === old) s.aller = now;
+      for (const c of s.choix || []) if (c.aller === old) c.aller = now;
+      for (const k of ['reussi', 'rate']) if (s.reflexe && s.reflexe[k] === old) s.reflexe[k] = now;
+    }
+  }
+
+  /** Ce que le joueur fait pendant le plan : choisir, ou appuyer à temps. */
+  function playing(s) {
+    s.choix = s.choix || [];
+    return UI.details('Choix, réflexe et suite' + (s.choix.length ? ` (${s.choix.length} choix)` : s.reflexe ? ' (réflexe)' : ''), [
+      h('div', { class: 'grid3' },
+        UI.field('Nom de ce plan', h('input', { type: 'text', value: s.id ?? '', placeholder: 'pour y aller depuis un choix',
+          onchange: e => { const old = s.id, v = e.target.value.trim(); if (v) s.id = v; else delete s.id; renameShot(old, v); UI.rerender(); UI.changed(); } })),
+        UI.field('Après ce plan, aller à', destination(s, 'aller', 'le plan suivant')),
+        UI.field('Secondes pour choisir', UI.number(s, 'choix_temps', { min: 0, step: 0.5, placeholder: 'sans limite' }))),
+      UI.condition(s, 'si', 'Plan joué seulement si le joueur'),
+      UI.cards(s.choix, 'ce choix', 'Ajouter un choix', () => ({ texte: '' }), c => [
+        h('div', { class: 'grid2' },
+          UI.field('Ce que le joueur peut répondre', UI.text(c, 'texte', { placeholder: 'Je viens te défier !' })),
+          UI.field('Mène à', destination(c, 'aller', 'la suite normale'))),
+        UI.condition(c, 'si', 'Proposé seulement si le joueur'),
+        UI.details('Actions de ce choix', UI.actions(c)),
+      ]),
+      s.choix.length ? null : UI.section(s, 'reflexe', 'Réflexe : appuyer sur Espace à temps', () => ({ texte: 'Esquive !', a: 0.5 }), r => [
+        h('div', { class: 'grid2' },
+          UI.field('Texte', UI.text(r, 'texte', { placeholder: 'Esquive !' })),
+          UI.field('Nombre d\'appuis', UI.number(r, 'appuis', { min: 1, max: 200, step: 1, placeholder: '1 ; 10 = marteler' }))),
+        h('div', { class: 'grid2' },
+          UI.field('À (secondes après le début du plan)', UI.number(r, 'a', { min: 0, step: 0.1, placeholder: '0' })),
+          UI.field('Secondes pour réussir', UI.number(r, 'temps', { min: 0.3, max: 60, step: 0.1, placeholder: '1.5' }))),
+        h('div', { class: 'grid2' },
+          UI.field('Réussi : aller à', destination(r, 'reussi', 'la scène continue')),
+          UI.field('Raté : aller à', destination(r, 'rate', 'la scène continue'))),
+      ]),
+    ], !!(s.choix.length || s.reflexe));
+  }
+
+  function actorSelect(o, key, empty, player) {
+    const ids = player ? targets() : actorIds();
+    const list = [['', empty], ...ids.map(id => [id, id === 'joueur' ? 'le joueur (icône, bulle, son)' : id])];
     if (o[key] && !ids.includes(o[key])) list.push([o[key], o[key] + ' (inconnu)']);
     return UI.select(o, key, list, '');
   }
@@ -29,6 +80,9 @@
         UI.field('Bandes noires', UI.check(m, 'bandes', true)),
         UI.field('Fondu au début et à la fin', UI.check(m, 'fondu', true)),
         UI.field('Musique', UI.auto('musiques', m.musique, v => UI.set(m, 'musique', v), { placeholder: 'vide = aucune' }))),
+      h('div', { class: 'grid2' },
+        UI.field('Vue à plusieurs', UI.select(m, 'ensemble', [['', 'seul'], ['equipe', 'avec les coéquipiers proches'], ['proches', 'avec tous les joueurs proches']], ''), 'Pour passer, il faut l\'accord de tous.'),
+        UI.field('… jusqu\'à (blocs)', UI.number(m, 'rayon', { min: 1, max: 256, placeholder: '32' }))),
       UI.details('Emmener le joueur ailleurs', [
         h('div', { class: 'grid3' },
           UI.field('Dimension', UI.text(m, 'dimension', { placeholder: 'vide = là où il est' })),
@@ -106,7 +160,7 @@
 
   function shotTitle(s, i) {
     const text = String([].concat(s.texte || [])[0] || s.titre || '');
-    return `Plan ${i + 1}` + (s.duree ? ` · ${s.duree} s` : '') + (text ? ` · « ${text.length > 45 ? text.slice(0, 45) + '…' : text} »` : '');
+    return `Plan ${i + 1}` + (s.id ? ` (${s.id})` : '') + (s.duree ? ` · ${s.duree} s` : '') + (text ? ` · « ${text.length > 45 ? text.slice(0, 45) + '…' : text} »` : '');
   }
 
   function shot(s, i, list) {
@@ -135,7 +189,8 @@
           UI.field('Suit l\'acteur', actorSelect(s, 'suit', '(non)'), '« Place » devient un écart par rapport à lui.')),
         h('div', { class: 'grid3' },
           UI.field('Tourne autour (degrés)', UI.number(s, 'orbite', { placeholder: '360 = un tour' })),
-          UI.field('Départ et arrivée en douceur', UI.check(s, 'lisse', true))),
+          UI.field('Départ et arrivée en douceur', UI.check(s, 'lisse', true)),
+          UI.field('Caméra portée à la main', UI.number(s, 'tremble', { min: 0, max: 2, step: 0.1, placeholder: '0 = fixe ; 1 = panique' }))),
         UI.field('Passe par (un point x y z par ligne)', UI.numberRows(s, 'passages', 3, '12.5 64 -30')),
       ]),
       UI.details('Titre, musique, heure et météo', [
@@ -151,14 +206,16 @@
           UI.field('Heure à partir de ce plan', UI.text(s, 'heure', { placeholder: '21.5 = 21 h 30 ; reelle' })),
           UI.field('Météo à partir de ce plan', UI.select(s, 'meteo', [['', '(on garde)'], ['clair', 'temps clair'], ['pluie', 'pluie'], ['orage', 'orage'], ['reel', 'la vraie']], '')),
           UI.field('Placer le joueur : x y z (direction)', UI.numbers(s, 'joueur', [3, 4], 'vide = il ne bouge pas'))),
+        UI.field('Filtre de l\'image à partir de ce plan', UI.select(s, 'filtre', FILTRES, '')),
       ]),
+      playing(s),
       UI.details(`Ce qui se passe pendant ce plan (${s.action.length})`, [
         UI.cards(s.action, 'cette action', 'Ajouter une action', () => ({ a: 0, acteur: actorIds()[0] || '' }), action),
       ]),
       h('div', { class: 'row-tools' },
         h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑ Monter'),
         h('button', { class: 'small', disabled: i === list.length - 1, onclick: () => UI.move(list, i, 1) }, '↓ Descendre'),
-        h('button', { class: 'small', onclick: () => { list.splice(i + 1, 0, JSON.parse(JSON.stringify(s))); UI.rerender(); UI.changed(); } }, 'Dupliquer'),
+        h('button', { class: 'small', onclick: () => { const copy = JSON.parse(JSON.stringify(s)); delete copy.id; list.splice(i + 1, 0, copy); UI.rerender(); UI.changed(); } }, 'Dupliquer'),
         h('button', { class: 'small danger', onclick: () => UI.remove(list, i, `le plan ${i + 1}`) }, 'Supprimer le plan')),
     ], false, 'page');
   }
@@ -167,7 +224,7 @@
     return [
       h('div', { class: 'grid3' },
         UI.field('À (secondes après le début du plan)', UI.number(a, 'a', { min: 0, step: 0.1, placeholder: '0' })),
-        UI.field('Acteur', actorSelect(a, 'acteur', '(aucun : son, effet, commande)')),
+        UI.field('Acteur', actorSelect(a, 'acteur', '(aucun : son, effet, commande)', true)),
         UI.field('Apparaît ou disparaît', h('select', {
           onchange: e => { const v = e.target.value; if (!v) delete a.apparait; else a.apparait = v === 'oui'; UI.changed(); },
         }, [['', '(rien)'], ['oui', 'apparaît'], ['non', 'disparaît']].map(([v, l]) => h('option', { value: v, selected: v === (a.apparait === true ? 'oui' : a.apparait === false ? 'non' : '') }, l))))),
@@ -183,9 +240,10 @@
         UI.field('En passant par (un point x y z par ligne)', UI.numberRows(a, 'chemin', 3, '12.5 64 -30')),
       ], !!(a.va || (a.chemin || []).length)),
       h('div', { class: 'grid3' },
-        UI.field('Bulle au-dessus de sa tête (PNJ)', UI.text(a, 'bulle')),
-        UI.field('Son', UI.text(a, 'son', { placeholder: 'minecraft:…' })),
-        UI.field('Effet d\'écran', UI.select(a, 'effet', EFFETS, ''))),
+        UI.field('Bulle au-dessus de sa tête', UI.text(a, 'bulle')),
+        UI.field('Icône au-dessus de sa tête', UI.select(a, 'emote', UI.EMOTES, '')),
+        UI.field('Son', UI.text(a, 'son', { placeholder: 'minecraft:…' }))),
+      UI.field('Effet d\'écran', UI.select(a, 'effet', EFFETS, '')),
       UI.field('Commandes (serveur ; {joueur} = pseudo ; lancées même si la scène est passée)', UI.lines(a, 'commandes')),
     ];
   }
@@ -201,7 +259,7 @@
         general(m),
         actors(m),
         UI.details(`Plans (${m.plan.length})`, [
-          h('p', { class: 'muted' }, 'Joués l\'un après l\'autre. Sans durée, un plan dure le temps de lire ses sous-titres.'),
+          h('p', { class: 'muted' }, 'Joués l\'un après l\'autre, sauf si un choix ou un réflexe mène ailleurs. Sans durée, un plan dure le temps de lire ses sous-titres.'),
           m.plan.map((s, i) => shot(s, i, m.plan)),
           h('button', { onclick: () => { m.plan.push({ texte: [''] }); UI.rerender(); UI.changed(); } }, '+ Ajouter un plan'),
         ], true),
@@ -228,8 +286,26 @@
       });
       const target = (t, where, none) => { if (t && !(none && t === 'aucun') && !ids.has(t) && !XYZ.test(t.trim())) err(`${where} : « ${t} » n'est ni un acteur, ni « joueur », ni « x y z ».`); };
       if (!(m.plan || []).length) err('Aucun plan.');
+      const names = new Set(['fin']);
+      (m.plan || []).forEach((s, i) => {
+        if (!s.id) return;
+        if (names.has(s.id)) err(`Plan ${i + 1} : le nom « ${s.id} » est déjà pris.`);
+        names.add(s.id);
+      });
+      const goes = (to, where) => { if (to && !names.has(to)) err(`${where} : aucun plan ne s'appelle « ${to} ».`); };
       (m.plan || []).forEach((s, i) => {
         const w = `Plan ${i + 1}`;
+        goes(s.aller, w + ', suite');
+        (s.choix || []).forEach((c, j) => {
+          if (!c.texte) err(`${w}, choix ${j + 1} : pas de texte.`);
+          goes(c.aller, `${w}, choix ${j + 1}`);
+          UI.checkItems(c.donner, `${w}, choix ${j + 1}, donner`, warn);
+        });
+        if (s.reflexe) {
+          goes(s.reflexe.reussi, w + ', réflexe réussi');
+          goes(s.reflexe.rate, w + ', réflexe raté');
+          if ((s.choix || []).length) err(`${w} : des choix ou un réflexe, pas les deux.`);
+        }
         target(s.regarde, w + ', regarde');
         target(s.regarde_vers, w + ', regarde à la fin');
         if (s.suit && !ids.has(s.suit)) err(`${w} : suit « ${s.suit} », qui n'est pas un acteur.`);
@@ -239,7 +315,8 @@
         (s.action || []).forEach((a, j) => {
           const wa = `${w}, action ${j + 1}`;
           if (a.acteur && !ids.has(a.acteur)) err(`${wa} : acteur « ${a.acteur} » inconnu.`);
-          if (!a.acteur && (a.va || (a.chemin || []).length || a.animation || a.regarde || a.apparait !== undefined || a.bulle)) err(`${wa} : quel acteur ?`);
+          if (!a.acteur && (a.va || (a.chemin || []).length || a.animation || a.regarde || a.apparait !== undefined || a.bulle || a.emote)) err(`${wa} : quel acteur ?`);
+          if (a.acteur === 'joueur' && (a.va || (a.chemin || []).length || a.regarde || a.yaw !== undefined || a.apparait !== undefined)) err(`${wa} : le joueur ne peut avoir qu'une icône, une bulle ou un son.`);
           target(a.regarde, wa + ', se tourne vers', true);
           if (s.duree && a.a > s.duree) warn(`${wa} : commence après la fin du plan.`);
         });

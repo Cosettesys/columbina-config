@@ -366,7 +366,7 @@
   }
 
   function ambush(m) {
-    return UI.details('Interpelle les joueurs qui passent', UI.section(m, 'interpelle', 'Ce PNJ arrête les joueurs qui entrent dans son champ', () => ({ distance: 8, angle: 90 }), a => {
+    return UI.details('Interpelle les joueurs qui passent', UI.section(m, 'interpelle', 'Ce PNJ arrête les joueurs qui entrent dans son champ', () => ({ distance: 8 }), a => {
       const battle = a.action === 'combat';
       return [
         h('p', { class: 'muted' }, 'Comme les dresseurs des jeux : un signe apparaît, il vient vers le joueur, puis le dialogue s\'ouvre ou le combat commence. Rien ne se passe en créatif.'),
@@ -375,8 +375,9 @@
         }, [['dialogue', 'son dialogue s\'ouvre'], ['combat', 'le combat commence']].map(([v, l]) => h('option', { value: v, selected: (v === 'combat') === battle }, l)))),
         h('div', { class: 'grid3' },
           UI.field('Distance (blocs)', UI.number(a, 'distance', { min: 1, max: 48, placeholder: '6' })),
-          UI.field('Champ de vision (degrés)', UI.number(a, 'angle', { min: 1, max: 360, placeholder: '360' }), 'Devant lui, dans la direction où il a été posé. 360 = tout autour.'),
+          UI.field('Champ de vision (degrés)', UI.number(a, 'angle', { min: 0, max: 360, placeholder: '0 = la ligne devant lui' }), 'Dans la direction où il a été posé. Vide ou 0 = seulement la ligne droite devant lui ; 90 = en éventail ; 360 = tout autour.'),
           UI.field('Écart de hauteur (blocs)', UI.number(a, 'hauteur', { min: 1, max: 48, placeholder: '3' }))),
+        UI.field('Largeur de la ligne (blocs)', UI.number(a, 'largeur', { min: 0.1, max: 16, step: 0.5, placeholder: '1' }), 'Seulement quand il regarde en ligne droite.'),
         h('div', { class: 'grid3' },
           UI.field('Combien de fois', UI.select(a, 'repetition', [['une_fois', battle ? 'jusqu\'à la victoire' : 'une seule fois'], ['jour', 'une fois par jour'], ['toujours', 'à chaque passage']], 'une_fois')),
           UI.field('Attente entre deux (secondes)', UI.number(a, 'delai_secondes', { min: 0, step: 1, placeholder: 'réglage commun' })),
@@ -389,6 +390,7 @@
           UI.field('Échap peut le fermer', UI.check(a, 'fermable', false))),
         h('div', { class: 'grid2' },
           UI.field('Il marche jusqu\'au joueur', UI.check(a, 'approche', true)),
+          UI.field('Regarde droit devant lui, sans suivre les joueurs', UI.check(a, 'regard_fixe', true)),
           UI.field('Scène jouée à la place du dialogue ou du combat', UI.text(a, 'scene', { placeholder: 'id de la scène (facultatif)' }))),
         h('div', { class: 'grid2' },
           UI.field('Signe au-dessus de sa tête', h('input', { type: 'text', value: a.signe ?? '!', placeholder: 'vide = aucun signe',

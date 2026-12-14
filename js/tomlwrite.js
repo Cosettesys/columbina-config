@@ -6,7 +6,7 @@
 (function () {
   const INLINE_ARRAY_KEYS = new Set(['debut', 'puis', 'paliers', 'morceaux']);
   /** Tables toujours écrites en section ([interpelle], [etape.vague]…), même assez courtes pour tenir sur une ligne. */
-  const SECTION_KEYS = new Set(['amitie', 'interpelle', 'rencontre', 'epreuve', 'vague', 'modele', 'entree', 'legendaire', 'fin', 'xp_bonus']);
+  const SECTION_KEYS = new Set(['amitie', 'interpelle', 'rencontre', 'epreuve', 'vague', 'modele', 'entree', 'legendaire', 'fin', 'xp_bonus', 'reflexe']);
 
   function key(k) {
     return /^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k);

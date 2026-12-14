@@ -16,7 +16,7 @@ Rien n'est envoyé sur internet : tout se passe sur ton ordinateur.
 ## Ce qu'on peut éditer
 
 - **PNJ** : nom, présentation et notes du Wiki, apparence (skin ou Pokémon), voix, qui le voit (conditions), bulles au-dessus de la tête, dialogue (pages, choix, conditions, actions : objets donnés ou repris, points, compteurs, animations, scène, temple, enquête) et, pour un dresseur de ligue, son équipe. Aussi : duos, journée et promenades, discussions avec un autre PNJ, amitié et cadeaux, PNJ qui interpellent les joueurs, petites rencontres dans la nature et leur épreuve.
-- **Scènes** : réglages, acteurs, plans (caméra, sous-titres, titres, musique, heure et météo), ce qui se passe pendant un plan et à la fin. Pour filmer, l'éditeur du jeu reste plus simple.
+- **Scènes** : réglages (dont la vue à plusieurs), acteurs, plans (caméra, sous-titres, titres, musique, heure, météo et filtre d'image), choix du joueur, réflexes et embranchements, ce qui se passe pendant un plan et à la fin. Pour filmer, l'éditeur du jeu reste plus simple.
 - **Actions de terrain** (`terrain.json`) : les endroits que les Pokémon flairent, quel Pokémon il faut, et ce qui se passe.
 - **Enquêtes** : indices, déductions, suspects, coupable et récompenses.
 - **Expéditions des Pokémon du PC** (`missions.toml`) : réglages, durées, types conseillés et objets rapportés.
