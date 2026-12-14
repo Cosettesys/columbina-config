@@ -105,7 +105,7 @@
 
   const Chemins = {
     kind: 'chemins', label: 'Chemins des ligues (Teams…)', group: 'Combats', format: 'json', defaultId: 'ligues_chemins',
-    folder: 'config/columbina/ligues_chemins.json (relu par /columbina ligue recharger)',
+    folder: 'config/columbina/ligues_chemins.json (relu par /columbina league reload)',
     recognize: m => Array.isArray(m.chemins),
     blank: () => ({ chemins: [{ region: 'kanto', titre: 'Team Rocket', couleur: 'C62828', noeuds: [{ nom: 'Sbire Rocket', type: 'Poison', tag: 'rocket_1', revele: 'precedent' }] }] }),
     render(m) {

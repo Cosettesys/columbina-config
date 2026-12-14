@@ -60,7 +60,7 @@
   UI.number = function (obj, key, opts = {}) {
     return h('input', {
       type: 'number', value: obj[key] ?? '', placeholder: opts.placeholder ?? '', min: opts.min, max: opts.max, step: opts.step || 'any',
-      class: 'num',
+      class: String(opts.placeholder ?? '').length > 9 ? '' : 'num', // une longue indication prend toute la largeur
       oninput: e => set(obj, key, e.target.value === '' ? '' : Number(e.target.value)),
     });
   };
@@ -185,6 +185,151 @@
     return box;
   };
 
+  /** Texte « a, b » ↔ "a" ou ["a", "b"]. */
+  UI.listText = function (obj, key, placeholder) {
+    const v = obj[key];
+    return h('input', {
+      type: 'text', value: Array.isArray(v) ? v.join(', ') : (v ?? ''), placeholder,
+      oninput: e => {
+        const parts = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+        set(obj, key, parts.length > 1 ? parts : parts[0]);
+      },
+    });
+  };
+
+  /** Champ avec suggestions libres (valeurs courtes, sans nom français). */
+  UI.suggest = function (obj, key, values, placeholder) {
+    const id = 'suggestions-' + (UI.suggest.n = (UI.suggest.n || 0) + 1);
+    return h('span', {}, h('input', { type: 'text', list: id, value: obj[key] ?? '', placeholder: placeholder || '', oninput: e => set(obj, key, e.target.value.trim()) }),
+      h('datalist', { id }, values.map(v => h('option', { value: v }))));
+  };
+
+  /** Nombres lus dans « 12.5 64 -30 », « 12.5, 64, -30 » ou « /tp @s 12.5 64 -30 ». */
+  const numbers = text => (String(text).replace(/@\w+|[a-z_]+:[a-z_/]+/gi, ' ').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+
+  /** Coordonnées copiées avec F3 + C (« /execute in … run tp @s x y z yaw pitch ») : les nombres en trop sont laissés. */
+  const fit = (text, max) => { const list = numbers(text); return /\btp\b/.test(text) ? list.slice(0, max) : list; };
+
+  /** Liste de nombres (position, direction) dans un seul champ : on peut y coller des coordonnées. sizes = longueurs permises. */
+  UI.numbers = function (obj, key, sizes, placeholder) {
+    const input = h('input', { type: 'text', value: Array.isArray(obj[key]) ? obj[key].join(' ') : '', placeholder });
+    const hint = h('small', { class: 'auto-hint warn' });
+    input.oninput = () => {
+      const list = fit(input.value, Math.max(...sizes)), empty = !input.value.trim(), ok = sizes.includes(list.length);
+      hint.textContent = empty || ok ? '' : `⚠ il faut ${sizes.join(' ou ')} nombres (pas encore écrit dans le fichier)`;
+      set(obj, key, ok ? list : '');
+    };
+    return h('span', {}, input, hint);
+  };
+
+  /** Position écrite en clés séparées (x, y, z, et yaw au besoin), dans un seul champ. */
+  UI.position = function (obj, withYaw) {
+    const keys = withYaw ? ['x', 'y', 'z', 'yaw'] : ['x', 'y', 'z'];
+    const holder = {};
+    if (keys.slice(0, 3).some(k => obj[k] !== undefined)) holder.p = keys.filter((k, i) => i < 3 || obj[k] !== undefined).map(k => obj[k] ?? 0);
+    const field = UI.numbers(holder, 'p', withYaw ? [3, 4] : [3], withYaw ? '40.5 64 3.5 0' : '40.5 64 70.5');
+    field.addEventListener('input', () => {
+      keys.forEach((k, i) => { if (holder.p && holder.p[i] !== undefined) obj[k] = holder.p[i]; else delete obj[k]; });
+      UI.changed();
+    });
+    return field;
+  };
+
+  /** Liste de listes de nombres : une par ligne. */
+  UI.numberRows = function (obj, key, size, placeholder) {
+    const area = h('textarea', { rows: 3, placeholder, value: (Array.isArray(obj[key]) ? obj[key] : []).map(p => p.join(' ')).join('\n') });
+    const hint = h('small', { class: 'auto-hint warn' });
+    area.oninput = () => {
+      const rows = area.value.split('\n').filter(l => l.trim()).map(l => fit(l, size));
+      const good = rows.filter(r => r.length === size);
+      hint.textContent = good.length === rows.length ? '' : `⚠ ${size} nombres par ligne (${rows.length - good.length} ligne(s) ignorée(s))`;
+      set(obj, key, good);
+    };
+    return h('span', {}, area, hint);
+  };
+
+  /** Objets « id|quantité » (dialogues, expéditions, temples, passe, terrain). */
+  UI.items = function (obj, key, addLabel = 'Ajouter un objet') {
+    const list = obj[key] = Array.isArray(obj[key]) ? obj[key] : [];
+    const box = h('div', { class: 'lines' });
+    const render = () => {
+      box.innerHTML = '';
+      list.forEach((entry, i) => {
+        const [id, n] = String(entry).split('|');
+        const cur = { id: id.trim(), n: (n || '1').trim(), shown: n !== undefined };
+        const write = () => { list[i] = cur.shown || Number(cur.n) > 1 ? `${cur.id}|${cur.n || 1}` : cur.id; UI.changed(); };
+        box.append(h('div', { class: 'line' },
+          UI.auto('objets', cur.id, v => { cur.id = v; write(); }),
+          h('input', { type: 'number', class: 'num', min: 1, value: cur.n, title: 'quantité', oninput: e => { cur.n = e.target.value; write(); } }),
+          h('button', { class: 'icon danger', title: 'Retirer', onclick: () => { list.splice(i, 1); render(); UI.changed(); } }, '✕')));
+      });
+      box.append(h('button', { class: 'small', onclick: () => { list.push(''); render(); UI.changed(); } }, '+ ' + addLabel));
+    };
+    render();
+    return box;
+  };
+
+  /** Section facultative (une table du fichier) : une case à cocher, puis ses réglages. */
+  UI.section = function (parent, key, label, make, content) {
+    const on = parent[key] !== undefined && parent[key] !== null;
+    return [
+      UI.field(label, h('input', {
+        type: 'checkbox', checked: on,
+        onchange: e => {
+          if (e.target.checked) parent[key] = make();
+          else if (confirm('Retirer toute cette section ?')) delete parent[key];
+          UI.rerender();
+          UI.changed();
+        },
+      })),
+      on ? content(parent[key]) : null,
+    ];
+  };
+
+  /** Cartes d'une liste (monter, retirer, ajouter). what = « ce moment »… */
+  UI.cards = function (list, what, addLabel, make, content) {
+    return [
+      list.map((x, i) => h('div', { class: 'card' }, content(x, i),
+        h('div', { class: 'row-tools' },
+          h('button', { class: 'icon', title: 'Monter', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑'),
+          h('button', { class: 'icon danger', title: 'Retirer', onclick: () => UI.remove(list, i, what) }, '✕')))),
+      h('button', { class: 'small', onclick: () => { list.push(make()); UI.rerender(); UI.changed(); } }, '+ ' + addLabel),
+    ];
+  };
+
+  /** Petit nom libre : premier « prefixe1, prefixe2… » pas encore pris dans la liste. */
+  UI.freeId = function (list, prefix) {
+    let n = list.length + 1;
+    while (list.some(x => x.id === prefix + n)) n++;
+    return prefix + n;
+  };
+
+  /** Objets d'une liste « id|quantité » absents des listes ou mal écrits. */
+  UI.checkItems = function (list, where, warn, tags = false) {
+    for (const entry of list || []) {
+      const id = String(entry).split('|')[0].trim();
+      if (!id) warn(`${where} : un objet est vide.`);
+      else if (id.startsWith('#')) { if (!tags) warn(`${where} : un tag (${id}) ne peut pas être donné, écrire un objet précis.`); }
+      else if (!((window.LISTES && window.LISTES.objets) || []).some(o => o.id === id)) warn(`${where} : objet « ${id} » absent des listes.`);
+    }
+  };
+
+  /** « 8-18 », « 20-6 ». */
+  UI.badHours = v => (Array.isArray(v) ? v : [v]).filter(x => x !== undefined && String(x).trim() && !/^\s*\d{1,2}\s*-\s*\d{1,2}\s*$/.test(x));
+
+  UI.TYPES = [['normal', 'Normal'], ['fire', 'Feu'], ['water', 'Eau'], ['grass', 'Plante'], ['electric', 'Électrik'], ['ice', 'Glace'],
+    ['fighting', 'Combat'], ['poison', 'Poison'], ['ground', 'Sol'], ['flying', 'Vol'], ['psychic', 'Psy'], ['bug', 'Insecte'],
+    ['rock', 'Roche'], ['ghost', 'Spectre'], ['dragon', 'Dragon'], ['dark', 'Ténèbres'], ['steel', 'Acier'], ['fairy', 'Fée']];
+
+  /** Plusieurs types à cocher, écrits en liste. */
+  UI.types = function (obj, key) {
+    const list = () => Array.isArray(obj[key]) ? obj[key] : [];
+    return h('div', { class: 'checks' }, UI.TYPES.map(([k, l]) => h('label', {}, h('input', {
+      type: 'checkbox', checked: list().includes(k),
+      onchange: e => set(obj, key, e.target.checked ? [...list(), k] : list().filter(x => x !== k)),
+    }), ' ' + l)));
+  };
+
   // ---------- Conditions (si = { … }) ----------
 
   const CONDITIONS = [
@@ -207,6 +352,21 @@
     ['cosmetique', 'a le cosmétique (type:id, ex. trainee:petales)', 'liste'],
     ['sans_cosmetique', 'n\x27a pas le cosmétique (type:id)', 'liste'],
     ['heure', 'à l\x27heure du jeu (8-18, 20-6…)', 'liste'],
+    ['pokemon_sorti', 'a sorti ce Pokémon (espèce ; un seul suffit)', 'liste', 'pikachu, raichu'],
+    ['type_sorti', 'a sorti un Pokémon de type (un seul suffit)', 'liste', 'fire, ghost'],
+    ['compagnon_sorti', 'a sorti sa compagne (spica, shaula)', 'liste', 'spica'],
+    ['pokemon_equipe', 'a dans l\x27équipe ce Pokémon (un seul suffit)', 'liste', 'pikachu, raichu'],
+    ['type_equipe', 'a dans l\x27équipe un Pokémon de type (un seul suffit)', 'liste', 'fire, ghost'],
+    ['compagnon_equipe', 'a dans l\x27équipe sa compagne (spica, shaula)', 'liste', 'spica'],
+    ['amitie', 'a avec ce PNJ au moins N cœurs d\x27amitié', 'amitie'],
+    ['temple', 'son équipe a réussi le temple', 'liste', 'id du temple'],
+    ['sans_temple', 'son équipe n\x27a pas réussi le temple', 'liste', 'id du temple'],
+    ['enquete', 'a ouvert l\x27enquête', 'liste', 'peluches_rangees'],
+    ['sans_enquete', 'n\x27a pas ouvert l\x27enquête', 'liste', 'peluches_rangees'],
+    ['enquete_finie', 'a résolu l\x27enquête', 'liste', 'peluches_rangees'],
+    ['indice', 'a noté l\x27indice (enquete.indice)', 'liste', 'peluches_rangees.savon'],
+    ['sans_indice', 'n\x27a pas noté l\x27indice (enquete.indice)', 'liste', 'peluches_rangees.savon'],
+    ['deduction', 'a fait la déduction (enquete.deduction)', 'liste', 'peluches_rangees.menage'],
   ];
 
   /** Table « nom = nombre » (compteurs) : une ligne par compteur. */
@@ -218,7 +378,7 @@
       for (const name of Object.keys(map)) {
         box.append(h('div', { class: 'line' },
           h('input', {
-            type: 'text', value: name, placeholder: 'nom_du_compteur',
+            type: 'text', value: name, placeholder: opts.placeholder || 'nom_du_compteur',
             onchange: e => {
               const v = e.target.value.trim();
               if (!v || v === name || v in map) { e.target.value = name; return; }
@@ -234,7 +394,7 @@
       }
       box.append(h('button', {
         class: 'small', onclick: () => {
-          const name = prompt('Nom du compteur (minuscules et _) :', 'pommes_rapportees');
+          const name = prompt(opts.prompt || 'Nom du compteur (minuscules et _) :', opts.placeholder || 'pommes_rapportees');
           if (!name) return;
           const m = obj[key] = obj[key] || {};
           if (!(name in m)) m[name] = opts.def ?? 1;
@@ -261,6 +421,7 @@
         let input;
         if (!def) input = h('span', { class: 'muted' }, 'clé inconnue, gardée telle quelle : ' + JSON.stringify(cond[k]));
         else if (def[2] === 'compteurs') input = UI.counters(cond, k, { addLabel: 'Ajouter', def: 1 });
+        else if (def[2] === 'amitie') input = UI.counters(cond, k, { addLabel: 'Ajouter un PNJ', def: 1, placeholder: 'marcel', prompt: 'Nom du fichier du PNJ :' });
         else if (def[2] === 'nombre') input = h('input', { type: 'number', min: 0, class: 'num', value: cond[k], oninput: e => { cond[k] = Number(e.target.value || 0); UI.changed(); } });
         else if (def[2] === 'moment' || def[2] === 'meteo') {
           const opts = def[2] === 'moment' ? ['jour', 'nuit'] : ['clair', 'pluie', 'orage'];
@@ -268,7 +429,7 @@
         } else {
           const value = Array.isArray(cond[k]) ? cond[k].join(', ') : (cond[k] ?? '');
           input = h('input', {
-            type: 'text', value, placeholder: 'un ou plusieurs, séparés par des virgules',
+            type: 'text', value, placeholder: def[3] || 'un ou plusieurs, séparés par des virgules',
             oninput: e => {
               const parts = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
               cond[k] = parts.length > 1 ? parts : (parts[0] ?? '');
@@ -286,7 +447,7 @@
             if (!e.target.value) return;
             const c = CONDITIONS.find(x => x[0] === e.target.value);
             parent[key] = parent[key] || {};
-            parent[key][c[0]] = c[0] === 'heure' ? '8-18' : c[2] === 'compteurs' ? { nom_du_compteur: 1 } : c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
+            parent[key][c[0]] = c[0] === 'heure' ? '8-18' : c[2] === 'compteurs' ? { nom_du_compteur: 1 } : c[2] === 'amitie' ? { id_du_pnj: 1 } : c[2] === 'nombre' ? 1 : c[2] === 'moment' ? 'jour' : c[2] === 'meteo' ? 'clair' : '';
             render();
             UI.changed();
           },
@@ -300,6 +461,8 @@
   // ---------- Actions (en quittant une page, en prenant un choix, à l'ouverture) ----------
 
   UI.actions = function (obj) {
+    // Escorte, amitié, animation : il faut un PNJ ; partir et épreuve : un PNJ de passage (gardés s'ils sont déjà dans le fichier)
+    const npc = !!App.editor && App.editor.kind === 'pnj', passing = npc && !!App.model.rencontre;
     const lists = [['tag', 'Donner les tags'], ['retirer_tag', 'Retirer les tags'], ['commandes', 'Commandes (serveur ; {joueur} = pseudo)']];
     const texts = [
       ['donner_aventure', 'Donner l\'aventure', 'id de l\'aventure'],
@@ -307,6 +470,12 @@
       ['choisir', 'Choix d\'aventure', 'aventure.choix'],
       ['animation', 'Animation du PNJ (jouée à l\x27affichage de la page, ou au choix)', 'win, lose, send_out… (Pokémon : cry, physical…)'],
       ['guide', 'Débloquer la page du Guide', 'id de la page'],
+    ].filter(([k]) => k !== 'animation' || npc || obj.animation);
+    const more = [
+      ['scene', 'Jouer une scène (dialogue fermé)', 'arrivee'],
+      ['temple', 'Faire entrer dans un temple', 'id du temple'],
+      ['enquete', 'Ouvrir une enquête', 'peluches_rangees'],
+      ['indice', 'Noter un indice d\'enquête', 'enquete.indice'],
     ];
     return h('div', { class: 'actions' },
       texts.map(([k, l, p]) => UI.field(l, k === 'animation'
@@ -315,16 +484,22 @@
           h('datalist', { id: 'animations-connues' }, ['win', 'lose', 'send_out', 'recall', 'punch_left', 'punch_right', 'cry', 'physical', 'special', 'status']
             .map(a => h('option', { value: a }))))
         : UI.text(obj, k, { placeholder: p }))),
+      h('div', { class: 'grid2' }, more.map(([k, l, p]) => UI.field(l, UI.text(obj, k, { placeholder: p })))),
+      passing || obj.partir !== undefined || obj.epreuve !== undefined ? h('div', { class: 'grid2' },
+        UI.field('PNJ de passage : il s\'en va', UI.check(obj, 'partir', false), 'La rencontre est finie et compte pour la journée.'),
+        UI.field('PNJ de passage : son épreuve commence', UI.check(obj, 'epreuve', false))) : null,
       h('div', { class: 'grid2' },
         UI.field('Donner des objets', UI.lines(obj, 'donner', { addLabel: 'Ajouter', placeholder: 'cobblemon:rare_candy|3' })),
         UI.field('Reprendre des objets (tout ou rien)', UI.lines(obj, 'prendre', { addLabel: 'Ajouter', placeholder: 'minecraft:apple|3 ou #minecraft:logs|10' }),
           'S\x27il en manque, rien n\x27est repris et les autres actions ne sont pas faites. Mettre la même condition « a sur lui l\x27objet » sur le choix.')),
-      UI.field('Points pour l\x27équipe du joueur', UI.number(obj, 'points', { placeholder: '0' })),
+      h('div', { class: 'grid2' },
+        UI.field('Points pour l\x27équipe du joueur', UI.number(obj, 'points', { placeholder: '0' })),
+        npc || obj.amitie !== undefined ? UI.field('Amitié gagnée avec ce PNJ', UI.number(obj, 'amitie', { placeholder: '0', step: 1 }), 'Négatif = perdue. Il lui faut la section « Amitié et cadeaux ».') : null),
       h('div', { class: 'grid3' },
         UI.field('Son (pour le joueur, depuis le PNJ)', UI.text(obj, 'son', { placeholder: 'minecraft:entity.villager.yes' }),
           'Joué avec l\x27animation : à l\x27affichage de la page, ou au choix.'),
         UI.field('Effet d\x27écran', UI.select(obj, 'effet', [['', 'aucun'], ['fondu', 'fondu au noir'], ['flash', 'flash blanc'], ['tremblement', 'tremblement']], '')),
-        UI.field('Escorte', h('select', {
+        !npc && obj.suivre === undefined ? null : UI.field('Escorte', h('select', {
           onchange: e => { const v = e.target.value; if (v === '') delete obj.suivre; else obj.suivre = v === 'oui'; UI.changed(); },
         }, [['', '(rien)'], ['oui', 'le PNJ suit le joueur'], ['non', 'il arrête et rentre']]
           .map(([v, l]) => h('option', { value: v, selected: v === (obj.suivre === true ? 'oui' : obj.suivre === false ? 'non' : '') }, l))),

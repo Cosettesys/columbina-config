@@ -134,7 +134,7 @@
           UI.field('Onglet du Wiki', UI.select(m, 'onglet', [['guide', 'Guide (le Guide du dresseur)'], ['pokemon', 'Pokémon (les bases pour débutants)']], 'guide')),
           UI.field('Cachée tant qu\'elle n\'est pas débloquée (sans condition)', UI.check(m, 'cache', false)),
           UI.condition(m, 'condition', 'Visible dès que le joueur'),
-          h('p', { class: 'help' }, 'Débloquer une page : action « Débloquer la page du Guide » d\'un dialogue, ou la commande columbina guide debloquer {joueur} <page>.'),
+          h('p', { class: 'help' }, 'Débloquer une page : action « Débloquer la page du Guide » d\'un dialogue, ou la commande columbina guide unlock {joueur} <page>.'),
         ], true),
         UI.details('Texte', [
           tools,

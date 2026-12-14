@@ -12,6 +12,7 @@
   Combat.render = function (c) {
     c.pokemon = c.pokemon || [];
     return [
+      UI.field('Nom en combat et dans la Ligue (duo ; vide = nom du PNJ)', UI.text(c, 'nom', { placeholder: 'Jumelles Lia & Liz' })),
       h('div', { class: 'grid3' },
         UI.field('Points (1re victoire)', UI.number(c, 'points', { min: 0, step: 1 })),
         UI.field('Badge donné', UI.text(c, 'badge', { placeholder: 'kanto_1 (champions)' })),

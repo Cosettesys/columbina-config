@@ -198,6 +198,9 @@ code.tag { border: 1px solid var(--line); padding: 1px 6px; margin-right: 6px; f
 .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .stats { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
 .stats > .label { width: 100%; font-size: .82rem; font-weight: 600; color: var(--label); }
+.actions > .grid2, .actions > .grid3 { grid-column: 1 / -1; }
+.checks { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.checks label { white-space: nowrap; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat small { color: var(--muted); font-size: .72rem; }
 .stat .num { width: 76px; }

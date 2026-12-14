@@ -123,8 +123,13 @@
       return null;
     }
     if (Array.isArray(model.capsule)) return 'capsules';
-    if (['trainee', 'aura', 'capture', 'teleport'].some(k => Array.isArray(model[k]))) return 'garde_robe';
+    if (['trainee', 'aura', 'capture', 'teleport', 'tenue', 'cadre', 'grade', 'intro'].some(k => Array.isArray(model[k]))) return 'garde_robe';
     if (Array.isArray(model.lot) || Array.isArray(model.rarete)) return 'gacha';
+    if (Array.isArray(model.plan) || Array.isArray(model.acteur)) return 'scene';
+    if (['indice', 'deduction', 'suspect'].some(k => Array.isArray(model[k]))) return 'enquete';
+    if (Array.isArray(model.mission)) return 'expeditions';
+    if (Array.isArray(model.palier) || Array.isArray(model.source)) return 'passe';
+    if ('modele' in model || 'legendaire' in model) return 'temple'; // avant « aventure » : un temple a aussi des étapes
     if (Array.isArray(model.quete)) return 'quetes_tirees';
     if (Array.isArray(model.etape)) return 'aventure';
     if (Array.isArray(model.defi)) return 'defis';
@@ -146,7 +151,7 @@
       }
       const kind = guessKind(model, json);
       if (!kind) {
-        alert('Ce fichier JSON n\'est pas reconnu (boutique, barèmes, quiz, tournoi, boss rush, raids, donjons ou titres).');
+        alert('Ce fichier JSON n\'est pas reconnu (boutique, barèmes, quiz, tournoi, boss rush, raids, donjons, titres, chemins des ligues ou actions de terrain).');
         return;
       }
       const id = file.name.replace(/\.(toml|json)$/i, '');

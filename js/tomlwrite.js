@@ -4,7 +4,9 @@
 // - listes de textes longues : un élément par ligne ;
 // - « debut » et « puis » (listes de branches) : tableau de tables en ligne.
 (function () {
-  const INLINE_ARRAY_KEYS = new Set(['debut', 'puis', 'paliers']);
+  const INLINE_ARRAY_KEYS = new Set(['debut', 'puis', 'paliers', 'morceaux']);
+  /** Tables toujours écrites en section ([interpelle], [etape.vague]…), même assez courtes pour tenir sur une ligne. */
+  const SECTION_KEYS = new Set(['amitie', 'interpelle', 'rencontre', 'epreuve', 'vague', 'modele', 'entree', 'legendaire', 'fin', 'xp_bonus']);
 
   function key(k) {
     return /^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k);
@@ -87,11 +89,11 @@
     for (const [k, v] of Object.entries(obj)) {
       if (empty(v) && !(typeof v === 'string')) continue;
       if (Array.isArray(v) && v.length && v.every(isObj) && !INLINE_ARRAY_KEYS.has(k)) tableArrays.push([k, v]);
-      else if (isObj(v) && !inlineable(v)) subTables.push([k, v]);
+      else if (isObj(v) && (SECTION_KEYS.has(k) || !inlineable(v))) subTables.push([k, v]);
       else lines.push(simpleLine(k, v, indent));
     }
     for (const [k, v] of subTables) {
-      lines.push('', indent + `[${[...path, k].map(key).join('.')}]`);
+      lines.push('', '  '.repeat(depth) + `[${[...path, k].map(key).join('.')}]`);
       table(v, [...path, k], depth + 1, lines);
     }
     for (const [k, list] of tableArrays) {

@@ -165,9 +165,9 @@
       h('div', { class: 'grid2' },
         UI.field('Nom affiché (vide = celui de l\'objet ou de l\'espèce)', UI.text(l, 'nom')),
         UI.field('Icône (lot à commandes)', UI.autoField('objets', l, 'icone', { placeholder: 'minecraft:clock' }))),
-      UI.field('Commandes (en plus ; {joueur} = pseudo)', UI.lines(l, 'commandes', { placeholder: 'columbina capsule donner {joueur} monde_fige' })),
+      UI.field('Commandes (en plus ; {joueur} = pseudo)', UI.lines(l, 'commandes', { placeholder: 'columbina cosmetic capsule give {joueur} monde_fige' })),
       UI.condition(l, 'si', 'Dans la machine seulement si le joueur'),
-      h('p', { class: 'help' }, 'Capsule : condition « n\'a pas la capsule » pour qu\'elle ne ressorte jamais une fois obtenue. Cosmétique de la Garde-robe : commande « columbina garde_robe donner {joueur} trainee petales » et condition « n\'a pas le cosmétique » trainee:petales.'),
+      h('p', { class: 'help' }, 'Capsule : condition « n\'a pas la capsule » pour qu\'elle ne ressorte jamais une fois obtenue. Cosmétique de la Garde-robe : commande « columbina cosmetic wardrobe give {joueur} trainee petales » et condition « n\'a pas le cosmétique » trainee:petales.'),
       h('div', { class: 'row-tools' },
         h('button', { class: 'small', disabled: i === 0, onclick: () => UI.move(list, i, -1) }, '↑ Monter'),
         h('button', { class: 'small danger', onclick: () => UI.remove(list, i, `le lot « ${l.id} »`) }, 'Supprimer le lot')),
@@ -187,7 +187,7 @@
               ['capsule_etoiles', 'Capsule Pluie d\'étoiles', 'minecraft:nether_star', 'pluie_etoiles', 4],
               ['capsule_monde_fige', 'Capsule Monde figé', 'minecraft:clock', 'monde_fige', 2]]) {
               if (m.lot.some(l => l.id === id)) continue;
-              m.lot.push({ id, nom, icone, commandes: [`columbina capsule donner {joueur} ${rarete}`], si: { sans_capsule: rarete },
+              m.lot.push({ id, nom, icone, commandes: [`columbina cosmetic capsule give {joueur} ${rarete}`], si: { sans_capsule: rarete },
                 rarete: (m.rarete[Math.min(m.rarete.length - 1, poids > 2 ? m.rarete.length - 2 : m.rarete.length - 1)] || {}).id || '', poids });
             }
             UI.rerender(); UI.changed();
@@ -212,7 +212,7 @@
       return [
         h('div', { class: 'card' }, h('div', { class: 'cond-title' }, 'Aperçu de la roue'), wheelBox),
         general(m), rarities(m), lots(m),
-        h('p', { class: 'help' }, 'Dans le jeu : /columbina gacha roue poser <id> pour poser la roue, et dans le dialogue du PNJ : commandes = ["columbina gacha tourner {joueur} <id>"].'),
+        h('p', { class: 'help' }, 'Dans le jeu : /columbina gacha wheel place <id> pour poser la roue, et dans le dialogue du PNJ : commandes = ["columbina gacha spin {joueur} <id>"].'),
       ];
     },
     check(m, id) {
@@ -262,7 +262,7 @@
     render(m) {
       m.capsule = m.capsule || [];
       return [
-        h('p', { class: 'muted' }, 'Effet joué quand un Pokémon qui porte la capsule sort de sa Ball. Débloquer : /columbina capsule donner <joueurs> <id> (par exemple dans les commandes d\'un lot de gacha).'),
+        h('p', { class: 'muted' }, 'Effet joué quand un Pokémon qui porte la capsule sort de sa Ball. Débloquer : /columbina cosmetic capsule give <joueurs> <id> (par exemple dans les commandes d\'un lot de gacha).'),
         m.capsule.map((c, i) => UI.details(`Capsule « ${c.nom || c.id || '?'} »`, [
           h('div', { class: 'grid2' },
             UI.field('Identifiant', UI.text(c, 'id')),

@@ -9,6 +9,7 @@
   const ACTIONS = [
     ['capturer', 'Capturer des Pokémon', 'n'],
     ['vaincre_sauvage', 'Vaincre des Pokémon sauvages', 'n'],
+    ['defendre', 'Repousser des Pokémon qui apparaissent exprès (vagues)', 'n'],
     ['gagner_combat', 'Gagner des combats', 'n'],
     ['faire_evoluer', 'Faire évoluer des Pokémon', 'n'],
     ['monter_niveau', 'Gagner des niveaux', 'n'],
@@ -22,6 +23,8 @@
     ['mega_evoluer', 'Méga-évoluer en combat', 'n'],
     ['teracristalliser', 'Téracristalliser en combat', 'n'],
     ['raid', 'Finir des raids', 'n'],
+    ['terrain', 'Faire agir son Pokémon (actions de terrain)', 'n'],
+    ['temple', 'Réussir un temple', 'temple'],
     ['casino_parties', 'Jouer des parties au casino', 'n'],
     ['casino_miser', 'Miser des points au casino', 'n'],
     ['gacha', 'Faire des tirages (gacha)', 'n'],
@@ -33,6 +36,8 @@
     ['manuel', 'Avancée par une commande (énigme…)', 'manuel'],
   ];
   const ACTION_KEYS = new Set(ACTIONS.map(a => a[0]));
+  /** Seulement dans les étapes d'aventure et les épreuves de rencontre. */
+  const ADVENTURE_ONLY = new Set(['defendre', 'parler']);
 
   const TYPES = [['normal', 'Normal'], ['fire', 'Feu'], ['water', 'Eau'], ['grass', 'Plante'], ['electric', 'Électrik'], ['ice', 'Glace'],
     ['fighting', 'Combat'], ['poison', 'Poison'], ['ground', 'Sol'], ['flying', 'Vol'], ['psychic', 'Psy'], ['bug', 'Insecte'],
@@ -60,6 +65,7 @@
     ['machine', 'Machine (gacha)', 'texte'],
     ['stat', 'Statistique (minecraft:jump…)', 'texte'],
     ['compagnon', 'Compagnon (spica, shaula)', 'texte'],
+    ['point', 'Action de terrain (son identifiant)', 'texte'],
     ['dimension', 'Dimension', 'texte'],
     ['biome', 'Biome', 'texte'],
     ['moment', 'Au moment de l\'action', 'moment'],
@@ -94,7 +100,7 @@
   }
 
   /** L'objectif : choix de l'action, puis sa valeur. random = quête tirée (plages et « au hasard » permis). */
-  function objective(o, random, onChange) {
+  function objective(o, random, onChange, exclude) {
     const box = h('div', { class: 'objective' });
     const render = () => {
       box.innerHTML = '';
@@ -103,15 +109,22 @@
       box.append(UI.field('Objectif', h('select', {
         onchange: e => {
           if (action) delete o[action];
+          delete o.vague;
           const nd = ACTIONS.find(a => a[0] === e.target.value);
-          if (nd) o[nd[0]] = nd[2] === 'n' ? 1 : nd[2] === 'manuel' ? true : '';
+          if (nd) o[nd[0]] = nd[2] === 'n' ? 1 : nd[2] === 'manuel' ? true : nd[2] === 'temple' ? 1 : '';
+          if (nd && nd[0] === 'defendre') { o.defendre = 6; o.vague = { pokemon: [''] }; }
           render();
           UI.changed();
           onChange && onChange();
         },
-      }, h('option', { value: '' }, '(aucun)'), ACTIONS.map(([k, l]) => h('option', { value: k, selected: k === action }, l)))));
+      }, h('option', { value: '' }, '(aucun)'), ACTIONS.filter(([k]) => k === action || !((random || exclude) && ADVENTURE_ONLY.has(k)))
+        .map(([k, l]) => h('option', { value: k, selected: k === action }, l)))));
       if (!def) return;
       if (def[2] === 'n') box.append(UI.field(random ? 'Quantité (un nombre, ou entre deux nombres : tiré au sort)' : 'Quantité', amount(o, action, random)));
+      else if (def[2] === 'temple') box.append(UI.field('Quel temple (identifiant) ; vide = n\'importe lequel', h('input', {
+        type: 'text', value: typeof o.temple === 'string' ? o.temple : '', placeholder: 'foudre',
+        oninput: e => { o.temple = e.target.value.trim() || 1; UI.changed(); },
+      })));
       else if (def[2] === 'succes') box.append(UI.field('Succès', UI.text(o, action, { placeholder: 'minecraft:nether/root' })));
       else if (def[2] === 'parler') box.append(UI.field('PNJ (nom de son fichier ; plusieurs : séparés par des virgules)', listText(o, action, 'robert')));
       else if (def[2] === 'manuel') {
@@ -120,23 +133,32 @@
           oninput: e => { o.manuel = e.target.value.trim() || true; UI.changed(); },
         })));
       }
+      if (action === 'defendre') box.append(wave(o));
       if (action === 'statistique' && !o.stat) box.append(h('p', { class: 'warn-text' }, 'Ajoute le filtre « Statistique » ci-dessous.'));
     };
     render();
     return box;
   }
 
-  /** Texte « a, b » ↔ "a" ou ["a", "b"]. */
-  function listText(o, key, placeholder) {
-    const v = o[key];
-    return h('input', {
-      type: 'text', value: Array.isArray(v) ? v.join(', ') : (v ?? ''), placeholder,
-      oninput: e => {
-        const parts = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-        if (!parts.length) delete o[key]; else o[key] = parts.length > 1 ? parts : parts[0];
-        UI.changed();
-      },
-    });
+  const listText = UI.listText;
+
+  /** Les vagues de l'objectif « defendre » : qui apparaît, autour de qui. */
+  function wave(o) {
+    const w = o.vague = o.vague && typeof o.vague === 'object' ? o.vague : {};
+    const encounter = App.editor && App.editor.kind === 'pnj';
+    return h('div', { class: 'card' },
+      h('div', { class: 'cond-title' }, 'Vagues'),
+      h('p', { class: 'muted' }, 'Des Pokémon sauvages apparaissent exprès et s\'approchent. Ils comptent dès qu\'ils sont vaincus ou capturés, par n\'importe qui. Si tout le monde s\'éloigne, ils s\'en vont et reviennent avec les joueurs.'),
+      UI.field('Pokémon, tirés au hasard (espèce, puis propriétés facultatives)', UI.lines(w, 'pokemon', { placeholder: 'poochyena, ou houndour shiny', addLabel: 'Ajouter un Pokémon' })),
+      encounter ? null : UI.field('PNJ à défendre', UI.text(w, 'pnj', { placeholder: 'coupenotte (vide = le joueur lui-même)' }), 'Nom de son fichier. Mets le même dans « Flèche vers le PNJ ».'),
+      h('div', { class: 'grid3' },
+        UI.field('Combien à la fois', UI.number(w, 'par_vague', { min: 1, max: 12, step: 1, placeholder: '3' })),
+        UI.field('Secondes entre deux vagues', UI.number(w, 'pause', { min: 0, placeholder: '4' })),
+        UI.field('Niveau [min max]', UI.numbers(w, 'niveau', [2], 'vide = selon l\'équipe'))),
+      h('div', { class: 'grid3' },
+        UI.field('Écart avec le niveau moyen de l\'équipe', UI.number(w, 'ecart', { step: 1, placeholder: '-3' })),
+        UI.field('Apparaissent à (blocs, au plus)', UI.number(w, 'rayon', { min: 3, max: 32, placeholder: '10' })),
+        UI.field('Le joueur doit être à moins de (blocs)', UI.number(w, 'portee', { min: 8, max: 64, placeholder: '32' }))));
   }
 
   /** Filtres de l'objectif (toutes les lignes en plus). */
@@ -229,6 +251,11 @@
     if (action === 'statistique' && !o.stat) err(`${where} : il manque le filtre « Statistique ».`);
     if (action === 'niveau_compagnon' && !o.compagnon) err(`${where} : il manque le filtre « Compagnon ».`);
     const L = window.LISTES || {};
+    if (action === 'defendre') {
+      const names = ((o.vague && o.vague.pokemon) || []).map(p => String(p).trim());
+      if (!names.some(Boolean)) err(`${where} : vagues, aucun Pokémon.`);
+      for (const p of names) if (p && !(L.especes || []).some(e => e.id === p.split(/\s+/)[0])) warn(`${where} : vagues, espèce « ${p.split(/\s+/)[0]} » absente des listes.`);
+    }
     for (const k of ['espece', 'vers', 'depuis']) {
       if (typeof o[k] === 'string' && o[k] && !(L.especes || []).some(e => e.id === o[k])) warn(`${where} : espèce « ${o[k]} » absente des listes.`);
     }
@@ -278,7 +305,8 @@
         ids.add(q.id);
         if (!(q.poids > 0)) warn(`${w} : poids nul, elle ne sortira jamais.`);
         checkObjective(q, w, warn, err);
-        if (['parler'].includes(actionOf(q))) warn(`${w} : « parler » est fait pour les aventures.`);
+        if (actionOf(q) === 'parler') warn(`${w} : « parler » est fait pour les aventures.`);
+        if (actionOf(q) === 'defendre') err(`${w} : « defendre » ne marche que dans une aventure ou une épreuve de rencontre.`);
         checkRewards(q.recompenses, w, warn);
       });
       if (!(m.quete || []).length) err('Aucune quête.');
@@ -399,6 +427,7 @@
   function step(s, i, list) {
     const kind = stepKind(s);
     const setKind = k => {
+      if (kind === 'un') delete s.vague;
       if (kind === 'un') for (const a of Object.keys(s)) if (ACTION_KEYS.has(a) || FILTER_KEYS.has(a)) delete s[a];
       delete s.objectif;
       delete s.choix;
@@ -511,7 +540,7 @@
         UI.changed();
       },
     }, h('option', { value: '' }, '(aucun)'),
-    ACTIONS.filter(a => a[2] === 'n').map(([k, l]) => h('option', { value: k, selected: k === action }, l))));
+    ACTIONS.filter(a => a[2] === 'n' && !ADVENTURE_ONLY.has(a[0])).map(([k, l]) => h('option', { value: k, selected: k === action }, l))));
   }
 
   const Defis = {
@@ -589,6 +618,9 @@
         h('button', { class: 'small danger', onclick: () => UI.remove(list, i, `le défi « ${d.id} »`) }, 'Supprimer le défi')),
     ], false, 'page');
   }
+
+  // Pour les épreuves de rencontre (pnj.js) et le passe (passe.js)
+  window.Quetes = { objective, filters, checkObjective, actionOf, ACTIONS, ACTION_KEYS };
 
   window.Editors = window.Editors || {};
   window.Editors.quetes_tirees = Tirees;

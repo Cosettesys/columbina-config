@@ -550,7 +550,7 @@
     render(m) {
       m.donjons = m.donjons || {};
       return [
-        h('p', { class: 'muted' }, 'Le groupe bat tous les dresseurs, dans l\'ordre qu\'il veut, puis le boss. Les copies de la zone et les PNJ se règlent en jeu (/columbina donjon …).'),
+        h('p', { class: 'muted' }, 'Le groupe bat tous les dresseurs, dans l\'ordre qu\'il veut, puis le boss. Les copies de la zone et les PNJ se règlent en jeu (/columbina event dungeon …).'),
         keyed(m.donjons, { what: 'le donjon', addLabel: 'Ajouter un donjon', newKey: 'donjon', open: true, blank: donjonBlank, render: donjon }),
       ];
     },
