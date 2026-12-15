@@ -4,6 +4,9 @@
   const { h } = UI;
   const ID = /^[a-z0-9_]+$/;
   const XYZ = /^-?[\d.]+\s+-?[\d.]+\s+-?[\d.]+$/;
+  const TRANSITIONS = [['', 'coupe franche'], ['fondu', 'fondu enchaîné'], ['noir', 'fondu au noir'], ['blanc', 'fondu au blanc'],
+    ['volet', 'volet (arrive par la droite)'], ['glisse', 'glisse (l\'ancienne image part à gauche)'], ['zoom', 'zoom (l\'ancienne image fonce vers nous)'],
+    ['iris', 'iris (un cercle se ferme puis se rouvre)']];
   const EFFETS = [['', 'aucun'], ['tremblement', 'tremblement'], ['flash', 'flash blanc'], ['fondu', 'fondu au noir']];
   const FILTRES = [['', '(on garde)'], ['noir_et_blanc', 'noir et blanc'], ['sepia', 'sépia'], ['reve', 'rêve'], ['flou', 'flou'], ['nuit', 'nuit'],
     ['rouge', 'rouge (danger)'], ['vieux_film', 'vieux film'], ['aucun', 'enlever le filtre']];
@@ -169,9 +172,12 @@
     return UI.details(shotTitle(s, i), [
       h('div', { class: 'grid3' },
         UI.field('Durée (secondes)', UI.number(s, 'duree', { min: 0, step: 0.1, placeholder: 'le temps de lire' })),
-        UI.field('Fondu avant ce plan', UI.select(s, 'transition', [['', 'coupe franche'], ['noir', 'fondu au noir'], ['blanc', 'fondu au blanc']], '')),
+        UI.field('Transition avant ce plan', UI.select(s, 'transition', TRANSITIONS, ''),
+          'La caméra saute à la « Place » de ce plan. Fondu, volet, glisse et zoom partent de la dernière image du plan d\'avant.'),
         UI.field('Qui parle', UI.select(s, 'parle', [['', '(personne : récit)'], ...speakers.map(t => [t, t === 'joueur' ? 'le joueur' : t]),
           ...(s.parle && !speakers.includes(s.parle) ? [[s.parle, s.parle]] : [])], ''))),
+      UI.field('Durée de la transition (secondes)', UI.number(s, 'transition_duree', { min: 0, max: 10, step: 0.1, placeholder: 'habituelle' }),
+        'Vide : 0.7 s ; pour noir, blanc et iris, 0.5 s pour fermer puis 0.5 s pour rouvrir. Sans effet sur une coupe franche.'),
       UI.field('Sous-titres (l\'un après l\'autre ; {joueur} = pseudo)', UI.lines(s, 'texte', { multiline: true, addLabel: 'Ajouter un sous-titre' })),
       UI.details('Caméra', [
         h('div', { class: 'grid2' },
