@@ -79,6 +79,8 @@
         UI.field('Une seule fois par joueur', UI.check(m, 'une_fois', false)),
         UI.field('On peut la passer (Espace maintenu)', UI.check(m, 'passable', true)),
         UI.field('Le joueur voit son personnage', UI.check(m, 'joueur_visible', false))),
+      UI.field('Dans les souvenirs du joueur (Wiki)', UI.check(m, 'souvenir', true),
+        'Vue en entier, la scène (si elle a un nom) entre dans l\'onglet Souvenirs du Wiki, où le joueur peut la revoir à l\'endroit où il l\'a vue.'),
       h('div', { class: 'grid3' },
         UI.field('Bandes noires', UI.check(m, 'bandes', true)),
         UI.field('Fondu au début et à la fin', UI.check(m, 'fondu', true)),
@@ -136,7 +138,7 @@
         }, [['pnj', 'un PNJ'], ['pokemon', 'un Pokémon'], ['entite', 'une créature de Minecraft']].map(([v, l]) => h('option', { value: v, selected: v === kind }, l)))),
         // La clé reste dans le fichier, même vide : c'est elle qui dit la sorte d'acteur
         UI.field({ pnj: 'Nom du fichier du PNJ', pokemon: 'Espèce, puis propriétés', entite: 'Créature' }[kind], h('input', {
-          type: 'text', value: a[kind] ?? '', placeholder: { pnj: 'professeur_chen', pokemon: 'gengar shiny', entite: 'minecraft:cat' }[kind],
+          type: 'text', value: a[kind] ?? '', placeholder: { pnj: 'professeur_chen', pokemon: 'gengar shiny ; equipe = son 1er Pokémon', entite: 'minecraft:cat' }[kind],
           oninput: e => { a[kind] = e.target.value; UI.changed(); },
         }))),
       h('div', { class: 'grid3' },
@@ -180,6 +182,9 @@
         'Vide : 0.7 s ; pour noir, blanc et iris, 0.5 s pour fermer puis 0.5 s pour rouvrir. Sans effet sur une coupe franche.'),
       UI.field('Sous-titres (l\'un après l\'autre ; {joueur} = pseudo)', UI.lines(s, 'texte', { multiline: true, addLabel: 'Ajouter un sous-titre' })),
       UI.details('Caméra', [
+        s.trajet && s.trajet.length ? h('div', { class: 'row-tools' },
+          h('span', {}, `Trajet filmé en volant dans l'atelier (${s.trajet.length} points, ${((s.trajet.length - 1) * 0.2).toFixed(1)} s) : il remplace la place, l'arrivée, les regards et les passages.`),
+          h('button', { class: 'small danger', onclick: () => { delete s.trajet; UI.rerender(); UI.changed(); } }, 'Retirer le trajet')) : null,
         h('div', { class: 'grid2' },
           UI.field('Place : x y z', UI.numbers(s, 'camera', [3], 'vide = là où elle était'), XYZ_HELP),
           UI.field('Arrive à : x y z', UI.numbers(s, 'vers', [3], 'vide = ne bouge pas'))),
@@ -214,6 +219,18 @@
           UI.field('Placer le joueur : x y z (direction)', UI.numbers(s, 'joueur', [3, 4], 'vide = il ne bouge pas'))),
         UI.field('Filtre de l\'image à partir de ce plan', UI.select(s, 'filtre', FILTRES, '')),
       ]),
+      UI.details('Image, vidéo, voix et mise au point', [
+        h('div', { class: 'grid3' },
+          UI.field('Image plein écran', UI.text(s, 'image', { placeholder: 'nom du fichier, sans .png' }),
+            'Fichiers de docs/medias/images du mod, rangés par node tools/medias.mjs puis un build. Elle remplace le monde pendant le plan.'),
+          UI.field('Cadrage de l\'image', UI.select(s, 'image_cadrage', [['', 'remplir l\'écran'], ['entier', 'image entière (bandes noires)']], '')),
+          UI.field('Vidéo', UI.text(s, 'video', { placeholder: 'docs/medias/videos' }), 'Plein écran, avec son son ; donner au plan la durée de la vidéo.')),
+        h('div', { class: 'grid3' },
+          UI.field('Voix', UI.text(s, 'voix', { placeholder: 'docs/medias/voix' }), 'Réplique enregistrée, jouée au début du plan.'),
+          UI.field('Mise au point sur', UI.suggest(s, 'mise_au_point', speakers, 'un acteur, joueur, ou x y z'),
+            'Il reste net ; devant et derrière, l\'image se floute peu à peu.'),
+          UI.field('Force du flou', UI.number(s, 'flou', { min: 0, max: 1, step: 0.1, placeholder: '0.6' }))),
+      ], !!(s.image || s.video || s.voix || s.mise_au_point)),
       playing(s),
       UI.details(`Ce qui se passe pendant ce plan (${s.action.length})`, [
         UI.cards(s.action, 'cette action', 'Ajouter une action', () => ({ a: 0, acteur: actorIds()[0] || '' }), action),
