@@ -359,6 +359,7 @@
         h('div', { class: 'cond-title' }, 'Ce que donne un cœur (une seule fois par joueur)'),
         UI.cards(f.coeur, 'ce cœur', 'Ajouter un cœur', () => ({ niveau: f.coeur.length + 1 }), c => [
           UI.field('Au cœur n°', UI.number(c, 'niveau', { min: 1, max: 5, step: 1 })),
+          UI.field('Ce qu\'il débloque, en quelques mots (Wiki, onglet Rencontres ; « ??? » avant)', UI.text(c, 'texte', { placeholder: 'Une demande personnelle' })),
           UI.details(`Récompenses du cœur ${c.niveau ?? ''}`, UI.actions(c)),
         ]),
       ];

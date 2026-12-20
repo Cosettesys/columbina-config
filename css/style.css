@@ -249,7 +249,7 @@ body.dragging .drop-hint { display: flex; }
   background: var(--soft); border: 1px solid var(--line); border-radius: 4px; color: var(--label);
 }
 .shop-cell.empty { background: transparent; border-style: dashed; }
-.shop-head, .shop-row { display: grid; grid-template-columns: 1fr 110px 110px 110px 70px; gap: 6px; align-items: start; }
+.shop-head, .shop-row { display: grid; grid-template-columns: 1fr 100px 100px 100px 70px 70px; gap: 6px; align-items: start; }
 .shop-head { font-size: .78rem; font-weight: 600; color: var(--label); }
 @media (max-width: 760px) { .shop-grid { grid-template-columns: repeat(5, 1fr); } }
 

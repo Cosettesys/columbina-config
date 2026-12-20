@@ -26,9 +26,9 @@
     return UI.details(`${buying ? 'Achat' : 'Vente'}, page ${i + 1} (${p.items.length} / ${MAX})${p.enabled === false ? ' — masquée' : ''}`, [
       UI.field('Page visible (décocher pour la masquer sans la supprimer)', UI.check(p, 'enabled', true)),
       grid,
-      h('div', { class: 'shop-head' }, h('span', {}, 'Objet'), h('span', {}, 'Achat (points)'), h('span', {}, 'Vente (points)'), h('span', {}, 'Stock / jour'), h('span', {})),
+      h('div', { class: 'shop-head' }, h('span', {}, 'Objet'), h('span', {}, 'Achat (points)'), h('span', {}, 'Vente (points)'), h('span', {}, 'Stock / jour'), h('span', { title: 'Cœurs d\'amitié avec le marchand pour voir cet article (0 = tout le monde)' }, 'Amis ♥'), h('span', {})),
       p.items.map((it, j) => it.item === AIR
-        ? h('div', { class: 'shop-row' }, h('span', { class: 'muted' }, '(case vide)'), h('span', {}), h('span', {}), h('span', {}),
+        ? h('div', { class: 'shop-row' }, h('span', { class: 'muted' }, '(case vide)'), h('span', {}), h('span', {}), h('span', {}), h('span', {}),
           h('div', { class: 'row-tools' },
             h('button', { class: 'icon', disabled: j === 0, onclick: () => UI.move(p.items, j, -1) }, '↑'),
             h('button', { class: 'icon danger', onclick: () => { p.items.splice(j, 1); UI.rerender(); UI.changed(); } }, '✕')))
@@ -37,6 +37,7 @@
           minusOne(it, 'buyPrice', 'non'),
           minusOne(it, 'sellPrice', 'non'),
           minusOne(it, 'stock', 'illimité'),
+          UI.number(it, 'minHearts', { min: 0, max: 10, step: 1, placeholder: '0' }),
           h('div', { class: 'row-tools' },
             h('button', { class: 'icon', disabled: j === 0, onclick: () => UI.move(p.items, j, -1) }, '↑'),
             h('button', { class: 'icon danger', onclick: () => { p.items.splice(j, 1); UI.rerender(); UI.changed(); } }, '✕')))),
@@ -69,6 +70,13 @@
     render(m) {
       return [
         h('p', { class: 'muted' }, 'Prix en points d\'équipe. Un PNJ ouvre la boutique avec la commande « columbina shop open <nom du fichier> {joueur} ».'),
+        UI.details('Amitié avec le marchand (facultatif)', [
+          h('p', { class: 'help' }, 'Le PNJ qui tient la boutique (il lui faut une section Amitié). Ses amis paient moins cher, et les articles « Amis ♥ » ne se montrent qu\'à partir de ce nombre de cœurs.'),
+          h('div', { class: 'grid2' },
+            UI.field('PNJ marchand (id)', UI.text(m, 'npc', { placeholder: 'mme_pingre' })),
+            UI.field('Réduction par cœur (%)', UI.number(m, 'discountPerHeart', { min: 0, max: 100, step: 1, placeholder: '0' })),
+            UI.field('Réduction maximale (%)', UI.number(m, 'maxDiscount', { min: 0, max: 100, step: 1, placeholder: '50' }))),
+        ], !!m.npc),
         pages(m, 'buyPages', true),
         pages(m, 'sellPages', false),
       ];
@@ -80,7 +88,11 @@
         out[k] = out[k] || [];
         for (const p of out[k]) {
           p.enabled = p.enabled !== false;
-          p.items = (p.items || []).map(it => ({ item: it.item || AIR, buyPrice: it.buyPrice ?? -1, sellPrice: it.sellPrice ?? -1, stock: it.stock ?? -1 }));
+          p.items = (p.items || []).map(it => {
+            const o = { item: it.item || AIR, buyPrice: it.buyPrice ?? -1, sellPrice: it.sellPrice ?? -1, stock: it.stock ?? -1 };
+            if (it.minHearts > 0) o.minHearts = it.minHearts;
+            return o;
+          });
         }
       }
       return out;
