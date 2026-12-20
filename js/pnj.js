@@ -360,6 +360,7 @@
         UI.cards(f.coeur, 'ce cœur', 'Ajouter un cœur', () => ({ niveau: f.coeur.length + 1 }), c => [
           UI.field('Au cœur n°', UI.number(c, 'niveau', { min: 1, max: 5, step: 1 })),
           UI.field('Ce qu\'il débloque, en quelques mots (Wiki, onglet Rencontres ; « ??? » avant)', UI.text(c, 'texte', { placeholder: 'Une demande personnelle' })),
+          UI.field('Confidence : page dite une fois en atteignant ce cœur (id), puis son dialogue habituel', UI.text(c, 'page', { placeholder: 'confidence' })),
           UI.details(`Récompenses du cœur ${c.niveau ?? ''}`, UI.actions(c)),
         ]),
       ];
